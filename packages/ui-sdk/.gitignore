@@ -1,9 +1,1 @@
-# Build outputs.
 dist/
-dist-pages/
-
-# Bundled sink outputs (`bun run sink:build`, rebuilt on serve).
-sink/index.html
-sink/debug-bundle.js
-sink/fonts/
-sink/stylex.css
