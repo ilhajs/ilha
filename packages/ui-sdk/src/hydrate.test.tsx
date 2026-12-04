@@ -105,103 +105,114 @@ describe("SSR -> hydrate", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {
       // capture hydration mismatch warnings
     });
-
-    const html = await renderToString(SwitchView);
-    expect(html).toContain('aria-checked="false"');
-    expect(html).toContain('data-slot="switch-thumb"');
-
     const container = document.createElement("div");
-    container.innerHTML = html;
-    document.body.append(container);
+    let ui: ReturnType<typeof render> | undefined;
 
-    const ui = render(SwitchView, { container, hydrate: true });
-    await ui.settled();
+    try {
+      const html = await renderToString(SwitchView);
+      expect(html).toContain('aria-checked="false"');
+      expect(html).toContain('data-slot="switch-thumb"');
 
-    const warnings = warn.mock.calls.flat().join("\n");
-    warn.mockRestore();
-    expect(warnings).not.toContain("ILHA006");
-    expect(ui.query('[data-slot="switch-thumb"]')).not.toBe(null);
-    expect(ui.query("button")?.getAttribute("aria-checked")).toBe("false");
+      container.innerHTML = html;
+      document.body.append(container);
 
-    await ui.click("button");
-    expect(ui.query("button")?.getAttribute("aria-checked")).toBe("true");
+      ui = render(SwitchView, { container, hydrate: true });
+      await ui.settled();
 
-    ui.unmount();
-    container.remove();
+      const warnings = warn.mock.calls.flat().join("\n");
+      expect(warnings).not.toContain("ILHA006");
+      expect(ui.query('[data-slot="switch-thumb"]')).not.toBe(null);
+      expect(ui.query("button")?.getAttribute("aria-checked")).toBe("false");
+
+      await ui.click("button");
+      expect(ui.query("button")?.getAttribute("aria-checked")).toBe("true");
+    } finally {
+      warn.mockRestore();
+      ui?.unmount();
+      container.remove();
+    }
   });
 
   test("Tabs hydrates server HTML and supports ArrowRight navigation", async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {
       // capture hydration mismatch warnings
     });
+    let ui: ReturnType<typeof render> | undefined;
 
-    const ui = render(
-      () => (
-        <Tabs defaultValue="one">
-          <TabsList aria-label="Sections">
-            <TabsTab value="one">One</TabsTab>
-            <TabsTab value="two">Two</TabsTab>
-          </TabsList>
-          <TabsPanel value="one">Panel one</TabsPanel>
-          <TabsPanel value="two">Panel two</TabsPanel>
-        </Tabs>
-      ),
-      { ssr: true }
-    );
+    try {
+      ui = render(
+        () => (
+          <Tabs defaultValue="one">
+            <TabsList aria-label="Sections">
+              <TabsTab value="one">One</TabsTab>
+              <TabsTab value="two">Two</TabsTab>
+            </TabsList>
+            <TabsPanel value="one">Panel one</TabsPanel>
+            <TabsPanel value="two">Panel two</TabsPanel>
+          </Tabs>
+        ),
+        { ssr: true }
+      );
 
-    await ui.settled();
-    const warnings = warn.mock.calls.flat().join("\n");
-    warn.mockRestore();
-    expect(warnings).not.toContain("ILHA006");
+      await ui.settled();
+      const warnings = warn.mock.calls.flat().join("\n");
+      expect(warnings).not.toContain("ILHA006");
 
-    const tabs = ui.queryAll<HTMLElement>('[role="tab"]');
-    expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(ui.text()).toContain("Panel one");
+      const tabs = ui.queryAll<HTMLElement>('[role="tab"]');
+      expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
+      expect(ui.text()).toContain("Panel one");
 
-    tabs[0]?.focus();
-    tabs[0]?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" })
-    );
-    await ui.settled();
-    expect(tabs[1]?.getAttribute("aria-selected")).toBe("true");
-    expect(ui.text()).toContain("Panel two");
-    ui.unmount();
+      tabs[0]?.focus();
+      tabs[0]?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" })
+      );
+      await ui.settled();
+      expect(tabs[1]?.getAttribute("aria-selected")).toBe("true");
+      expect(ui.text()).toContain("Panel two");
+    } finally {
+      warn.mockRestore();
+      ui?.unmount();
+    }
   });
 
   test("Dialog hydrates closed trigger, opens inline on click, and closes on Escape", async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {
       // capture hydration mismatch warnings
     });
+    let ui: ReturnType<typeof render> | undefined;
 
-    const ui = render(
-      () => (
-        <Dialog>
-          <DialogTrigger>Open settings</DialogTrigger>
-          <DialogContent>
-            <DialogTitle>Settings</DialogTitle>
-            <DialogClose>Done</DialogClose>
-          </DialogContent>
-        </Dialog>
-      ),
-      { ssr: true }
-    );
+    try {
+      ui = render(
+        () => (
+          <Dialog>
+            <DialogTrigger>Open settings</DialogTrigger>
+            <DialogContent>
+              <DialogTitle>Settings</DialogTitle>
+              <DialogClose>Done</DialogClose>
+            </DialogContent>
+          </Dialog>
+        ),
+        { ssr: true }
+      );
 
-    await ui.settled();
-    const warnings = warn.mock.calls.flat().join("\n");
-    warn.mockRestore();
-    expect(warnings).not.toContain("ILHA006");
-    expect(ui.query('[role="dialog"]')).toBe(null);
+      await ui.settled();
+      const warnings = warn.mock.calls.flat().join("\n");
+      expect(warnings).not.toContain("ILHA006");
+      expect(ui.query('[role="dialog"]')).toBe(null);
 
-    await ui.click("button");
-    expect(ui.query('[role="dialog"]')).not.toBe(null);
-    expect(ui.text()).toContain("Settings");
+      await ui.click("button");
+      expect(ui.query('[role="dialog"]')).not.toBe(null);
+      expect(ui.text()).toContain("Settings");
 
-    ui.query('[role="dialog"]')?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
-    );
-    await ui.settled();
-    expect(ui.query('[role="dialog"]')).toBe(null);
-    ui.unmount();
+      ui.query('[role="dialog"]')?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" })
+      );
+      await ui.settled();
+      expect(ui.query('[role="dialog"]')).toBe(null);
+    } finally {
+      warn.mockRestore();
+      ui?.unmount();
+    }
   });
 
   test("Appearance SegmentedControl hydrates with persistence, system preference, and keyboard navigation", async () => {
@@ -230,6 +241,8 @@ describe("SSR -> hydrate", () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {
       // capture hydration mismatch warnings
     });
+    const container = document.createElement("div");
+    let ui: ReturnType<typeof render> | undefined;
 
     const View = () => (
       <AppearanceControl
@@ -238,59 +251,60 @@ describe("SSR -> hydrate", () => {
       />
     );
 
-    // 1. Server render produces deterministic default state without touching storage.
-    const html = await renderToString(View);
-    expect(html).toContain("System");
-    expect(html).toContain("Light");
-    expect(html).toContain("Dark");
+    try {
+      // 1. Server render produces deterministic default state without touching storage.
+      const html = await renderToString(View);
+      expect(html).toContain("System");
+      expect(html).toContain("Light");
+      expect(html).toContain("Dark");
 
-    // 2. Hydrate on client with a persisted "dark" preference.
-    window.localStorage.setItem("theme", "dark");
-    const container = document.createElement("div");
-    container.innerHTML = html;
-    document.body.append(container);
+      // 2. Hydrate on client with a persisted "dark" preference.
+      window.localStorage.setItem("theme", "dark");
+      container.innerHTML = html;
+      document.body.append(container);
 
-    const ui = render(View, { container, hydrate: true });
-    await ui.settled();
+      ui = render(View, { container, hydrate: true });
+      await ui.settled();
 
-    const warnings = warn.mock.calls.flat().join("\n");
-    warn.mockRestore();
-    expect(warnings).not.toContain("ILHA006");
+      const warnings = warn.mock.calls.flat().join("\n");
+      expect(warnings).not.toContain("ILHA006");
 
-    const buttons = () => ui.queryAll<HTMLButtonElement>("button");
-    expect(buttons().length).toBe(3);
-    expect(buttons()[2]?.getAttribute("aria-checked")).toBe("true");
-    expect(currentDocumentTheme()).toBe("dark");
+      const buttons = () => ui?.queryAll<HTMLButtonElement>("button") ?? [];
+      expect(buttons().length).toBe(3);
+      expect(buttons()[2]?.getAttribute("aria-checked")).toBe("true");
+      expect(currentDocumentTheme()).toBe("dark");
 
-    // 3. Keyboard navigation (ArrowRight wraps Dark -> System) persists and follows OS changes.
-    buttons()[2]?.focus();
-    buttons()[2]?.dispatchEvent(
-      new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" })
-    );
-    await ui.settled();
+      // 3. Keyboard navigation (ArrowRight wraps Dark -> System) persists and follows OS changes.
+      buttons()[2]?.focus();
+      buttons()[2]?.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" })
+      );
+      await ui.settled();
 
-    expect(buttons()[0]?.getAttribute("aria-checked")).toBe("true");
-    expect(window.localStorage.getItem("theme")).toBe("system");
-    expect(currentDocumentTheme()).toBe("light");
+      expect(buttons()[0]?.getAttribute("aria-checked")).toBe("true");
+      expect(window.localStorage.getItem("theme")).toBe("system");
+      expect(currentDocumentTheme()).toBe("light");
 
-    setSystemDark(true);
-    expect(currentDocumentTheme()).toBe("dark");
+      setSystemDark(true);
+      expect(currentDocumentTheme()).toBe("dark");
 
-    // 4. Explicit "Light" selection ignores subsequent OS changes and persists.
-    buttons()[1]?.click();
-    await ui.settled();
+      // 4. Explicit "Light" selection ignores subsequent OS changes and persists.
+      buttons()[1]?.click();
+      await ui.settled();
 
-    expect(buttons()[1]?.getAttribute("aria-checked")).toBe("true");
-    expect(window.localStorage.getItem("theme")).toBe("light");
-    expect(currentDocumentTheme()).toBe("light");
+      expect(buttons()[1]?.getAttribute("aria-checked")).toBe("true");
+      expect(window.localStorage.getItem("theme")).toBe("light");
+      expect(currentDocumentTheme()).toBe("light");
 
-    setSystemDark(false);
-    setSystemDark(true);
-    expect(currentDocumentTheme()).toBe("light");
-
-    ui.unmount();
-    container.remove();
-    window.localStorage.removeItem("theme");
-    delete document.documentElement.dataset.theme;
+      setSystemDark(false);
+      setSystemDark(true);
+      expect(currentDocumentTheme()).toBe("light");
+    } finally {
+      warn.mockRestore();
+      ui?.unmount();
+      container.remove();
+      window.localStorage.removeItem("theme");
+      delete document.documentElement.dataset.theme;
+    }
   });
 });

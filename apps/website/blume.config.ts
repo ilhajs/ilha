@@ -76,6 +76,7 @@ export default defineConfig({
               "/guide/ui/streams",
               "/guide/ui/render",
               "/guide/ui/model",
+              "/guide/ui/ui-sdk",
             ],
             label: "Build UI",
           },

@@ -22,6 +22,7 @@ import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";
 
 export const NotificationsToggle = () => (
   <Switch
+    aria-label="Notifications"
     defaultChecked
     class={(state) => (state.checked ? "switch is-on" : "switch")}
   >
@@ -83,6 +84,12 @@ export const hydrate = (host: Element) =>
 
 ## Style with StyleX
 
+If you style with StyleX, install `@stylexjs/stylex` (plus your bundler's StyleX plugin):
+
+```package-install
+@stylexjs/stylex
+```
+
 Spread `stylex.attrs(...)` onto any part to apply atomic classes and inline custom properties. State-driven styling passes the active style objects to `stylex.attrs(...)` inside the `class` callback:
 
 ```tsx
@@ -103,6 +110,7 @@ const styles = stylex.create({
 
 export const StyledSwitch = () => (
   <Switch
+    aria-label="Notifications"
     class={(state) =>
       stylex.attrs(styles.root, state.checked && styles.checked).class
     }
