@@ -1,0 +1,35 @@
+// Toasts (port of `@ui-sdk/solid`'s `toast`: a re-export of `toast-parts`,
+// like in Solid).
+export {
+  createToaster,
+  Region,
+  toast,
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastRegion,
+  type ToastRegionProps,
+  ToastTitle,
+} from "./toast-parts.tsx";
+
+export type {
+  Toast as ToastData,
+  ToastAction as ToastActionData,
+  ToastActionDetails,
+  ToastActionProps,
+  ToastButtonState,
+  ToastCancel,
+  ToastCloseProps,
+  ToastDismissDetails,
+  ToastDismissReason,
+  ToastItem,
+  ToastOptions,
+  ToastPauseReason,
+  ToastRegionOptions,
+  ToastRegionPrimitive,
+  ToastRegionState,
+  ToastState,
+  Toaster,
+  ToastType,
+} from "./toast-parts.tsx";
