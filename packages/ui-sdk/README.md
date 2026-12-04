@@ -41,14 +41,13 @@ const styles = stylex.create({
 export function ToggleSwitch() {
   return (
     <Switch
-      className={(state) =>
-        stylex.props(styles.root, state.checked && styles.checked).className
+      class={(state) =>
+        stylex.attrs(styles.root, state.checked && styles.checked).class
       }
     >
       <SwitchThumb
-        className={(state) =>
-          stylex.props(styles.thumb, state.checked && styles.thumbChecked)
-            .className
+        class={(state) =>
+          stylex.attrs(styles.thumb, state.checked && styles.thumbChecked).class
         }
       />
     </Switch>

@@ -16,6 +16,7 @@
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@ilha/astro": "workspace:*",
     "@ilha/model": "workspace:*",
+    "@ilha/ui-sdk": "workspace:*",
     "astro": "^7.4.13",
     "astro-icon": "^1.2.0",
     "ilha": "workspace:*",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "@ui-sdk/core": "0.1.0-beta.23",
     "blume": "2.2.7",
     "daisyui": "^5.8.3",
     "effect": "^4.1.6",
