@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["src/**/*", "sink/main.tsx"],
+  "exclude": ["dist", "dist-pages", "node_modules"],
+  "compilerOptions": {
+    "types": ["@types/bun"],
+    "strictNullChecks": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "ilha",
+    "paths": {
+      "ilha": ["../ilha/src/index.ts"],
+      "ilha/debug": ["../ilha/src/debug.ts"],
+      "ilha/jsx-runtime": ["../ilha/src/jsx-runtime.ts"],
+      "ilha/jsx-dev-runtime": ["../ilha/src/jsx-dev-runtime.ts"],
+      "ilha/renderer": ["../ilha/src/renderer.ts"],
+      "ilha/test": ["../ilha/src/test.ts"]
+    }
+  }
+}
