@@ -3,7 +3,7 @@
 ## Project overview
 
 - Ilha is a tiny, isomorphic web UI library built around the islands architecture — ship minimal JavaScript, hydrate only what matters.
-- It is a Bun monorepo containing three packages (`ilha`, `@ilha/void`, `@ilha/astro`), one documentation app (`apps/website`), and scaffolding templates (`templates/`).
+- It is a Bun monorepo containing six packages (`ilha`, `@ilha/model`, `@ilha/ui-sdk`, `@ilha/void`, `@ilha/astro`, `@ilha/devtools`), one documentation app (`apps/website`), and scaffolding templates (`templates/`).
 - The core package (`packages/ilha`) implements islands as function components with order-based reactive primitives: signal-based reactivity, SSR rendering, DOM hydration, and a JSX runtime — no virtual DOM, no compiler.
 - `@ilha/void` integrates Ilha with Void: it renders and hydrates Void pages, layouts, forms, and islands. Void owns routing, loaders, actions, and deployment.
 - The documentation site (`apps/website`) is built with Blume, Ilha, and Areia. It prerenders to static HTML and is deployed to Vercel.

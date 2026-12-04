@@ -1,0 +1,123 @@
+---
+title: Headless UI components
+description: Accessible, unstyled UI primitives for Ilha built on @ui-sdk/core.
+---
+
+`@ilha/ui-sdk` wraps `@ui-sdk/core` headless behaviors in Ilha components. You bring your own CSS or StyleX rules while `@ui-sdk/core` manages keyboard navigation, focus, ARIA attributes, and form submission.
+
+## Install
+
+```package-install
+@ilha/ui-sdk @ui-sdk/core@0.1.0-beta.23
+```
+
+`ilha`, `effect`, and `@ui-sdk/core` (`0.1.0-beta.23`) are peer dependencies.
+
+## Compose a component
+
+Import each widget from its subpath so bundlers keep only the parts you use. Pass `class`, `style`, or `children` as plain values or functions of the part's state.
+
+```tsx twoslash
+import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";
+
+export const NotificationsToggle = () => (
+  <Switch
+    defaultChecked
+    class={(state) => (state.checked ? "switch is-on" : "switch")}
+  >
+    <SwitchThumb class="switch-thumb" />
+  </Switch>
+);
+```
+
+`Switch` renders the native `<button role="switch">` and its hidden form `<input>`, updating `aria-checked`, `data-checked`, and `data-unchecked` as the user toggles it.
+
+## Render on the server and hydrate
+
+Every `@ilha/ui-sdk` component runs through `await renderToString(Component)` on the server and `mount(host, Component, { hydrate: true })` in the browser. Read browser-only state such as `localStorage` or `matchMedia` inside `watch.once(({ ssr }) => ...)` so server markup matches the initial client render.
+
+```tsx twoslash
+import { atom, mount, renderToString, watch } from "ilha";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ilha/ui-sdk/segmented-control";
+
+const Appearance = () => {
+  const mode = atom<"system" | "light" | "dark">("system");
+
+  watch.once(({ ssr }) => {
+    if (ssr) {
+      return;
+    }
+
+    const saved = window.localStorage.getItem("theme");
+
+    if (saved === "system" || saved === "light" || saved === "dark") {
+      mode.set(saved);
+    }
+  });
+
+  return (
+    <SegmentedControl
+      aria-label="Appearance"
+      value={mode()}
+      onValueChange={(next) => {
+        if (next === "system" || next === "light" || next === "dark") {
+          mode.set(next);
+          window.localStorage.setItem("theme", next);
+        }
+      }}
+    >
+      <SegmentedControlItem value="system">System</SegmentedControlItem>
+      <SegmentedControlItem value="light">Light</SegmentedControlItem>
+      <SegmentedControlItem value="dark">Dark</SegmentedControlItem>
+    </SegmentedControl>
+  );
+};
+
+export const html = await renderToString(Appearance);
+export const hydrate = (host: Element) =>
+  mount(host, Appearance, { hydrate: true });
+```
+
+## Style with StyleX
+
+Spread `stylex.attrs(...)` onto any part to apply atomic classes and inline custom properties. State-driven styling passes the active style objects to `stylex.attrs(...)` inside the `class` callback:
+
+```tsx
+import * as stylex from "@stylexjs/stylex";
+import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";
+
+const styles = stylex.create({
+  root: { borderRadius: 999, height: 26, padding: 3, width: 42 },
+  checked: { backgroundColor: "oklch(0.68 0.17 150)" },
+  thumb: {
+    backgroundColor: "white",
+    borderRadius: "50%",
+    height: 20,
+    width: 20,
+  },
+  thumbChecked: { transform: "translateX(16px)" },
+});
+
+export const StyledSwitch = () => (
+  <Switch
+    class={(state) =>
+      stylex.attrs(styles.root, state.checked && styles.checked).class
+    }
+  >
+    <SwitchThumb
+      class={(state) =>
+        stylex.attrs(styles.thumb, state.checked && styles.thumbChecked).class
+      }
+    />
+  </Switch>
+);
+```
+
+Dynamic camelCase StyleX custom properties (`--x-*`) are preserved across rerenders alongside `@ui-sdk/core`'s popover and positioning styles.
+
+## Inline overlays
+
+Ilha does not include a portal primitive. Dialogs, alert dialogs, drawers, menus, popovers, selects, and tooltips render inline where you place them while their slot is open. Keep stacking contexts and ancestor `overflow` rules in mind when placing overlay triggers.

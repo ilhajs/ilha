@@ -168,6 +168,10 @@ Emit a `data-ilha` host, load your client module, and call `mount()`. Ilha does 
 
 [`@ilha/model`](https://ilha.build/guide/ui/model) gives one island a Schema-typed model and messages, an exhaustive `update`, named Commands, Subscriptions, and per-component services, all built on Effect. `@ilha/model/test` runs `update` without a DOM.
 
+### Build accessible headless widgets
+
+[`@ilha/ui-sdk`](https://ilha.build/guide/ui/ui-sdk) wraps `@ui-sdk/core` headless behaviors (`Switch`, `Dialog`, `Tabs`, `SegmentedControl`, `Select`, `Command`, and 80+ subpath exports) in unstyled Ilha components with StyleX support.
+
 ### Inspect live islands
 
 [`@ilha/devtools`](https://ilha.build/guide/devtools) shows the component tree, atoms, and model message logs in the browser, in a panel, or to a coding agent through WebMCP tools.
@@ -184,6 +188,7 @@ Emit a `data-ilha` host, load your client module, and call `mount()`. Ilha does 
 | --- | --- | --- |
 | [`ilha`](./packages/ilha) | [![npm](https://img.shields.io/npm/v/ilha)](https://www.npmjs.com/package/ilha) | Components, atoms, JSX runtime, SSR, hydration, and DOM morphing |
 | [`@ilha/model`](./packages/model) | [![npm](https://img.shields.io/npm/v/@ilha/model)](https://www.npmjs.com/package/@ilha/model) | Elm-style components: Schema model and messages, Commands, Subscriptions, `Story` tests |
+| [`@ilha/ui-sdk`](./packages/ui-sdk) | [![npm](https://img.shields.io/npm/v/@ilha/ui-sdk)](https://www.npmjs.com/package/@ilha/ui-sdk) | Headless, accessible UI components over `@ui-sdk/core` with StyleX support |
 | [`@ilha/void`](./packages/void) | [![npm](https://img.shields.io/npm/v/@ilha/void)](https://www.npmjs.com/package/@ilha/void) | Void integration: pages, layouts, forms, navigation, and islands |
 | [`@ilha/astro`](./packages/astro) | [![npm](https://img.shields.io/npm/v/@ilha/astro)](https://www.npmjs.com/package/@ilha/astro) | Astro renderer (`renderToString` + `mount`) |
 | [`@ilha/devtools`](./packages/devtools) | [![npm](https://img.shields.io/npm/v/@ilha/devtools)](https://www.npmjs.com/package/@ilha/devtools) | Inspect live islands from the browser, a panel, or a coding agent |

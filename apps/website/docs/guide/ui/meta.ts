@@ -9,6 +9,7 @@ export default defineMeta({
     "streams",
     "render",
     "model",
+    "ui-sdk",
   ],
   title: "Build UI",
 });
