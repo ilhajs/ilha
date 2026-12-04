@@ -371,20 +371,15 @@
   },
   "scripts": {
     "build": "tsdown",
-    "cleanup": "rimraf dist dist-pages node_modules",
-    "sink": "bun sink/serve.ts",
-    "sink:build": "bun sink/build.ts",
-    "pages:build": "bun sink/build.ts --out dist-pages",
+    "cleanup": "rimraf dist node_modules",
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@stylexjs/stylex": "^0.19.2",
-    "@stylexjs/unplugin": "^0.19.2",
     "@types/bun": "^1.4.5",
     "@ui-sdk/core": "0.1.0-beta.23",
     "effect": "^4.1.6",
-    "geist": "^1.9.2",
     "ilha": "^0.17.1"
   },
   "peerDependencies": {

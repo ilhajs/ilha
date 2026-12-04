@@ -55,24 +55,20 @@ export function ToggleSwitch() {
 }
 ```
 
-The sink in `sink/` uses `@stylexjs/stylex` with `@stylexjs/unplugin/bun` (`sink/tokens.stylex.ts`, `sink/main.tsx`, `sink/filter.tsx`, `sink/tile.tsx`, and `sink/tiles/reference.tsx`).
-
 ## Overlay & portal notes
 
 Ilha has no portal primitive, so popups, dialogs, menus, popovers, selects, and sheets render inline in place while their slot is present (`container` is accepted and ignored, and the sheet viewport wrapper is skipped). Token custom rendering (`renderToken`) mounts one island per host instead of a portal.
 
 ## Sink demo
 
-`sink/` is a 1:1 port of the upstream [`ui-sdk.dev/sink`](https://ui-sdk.dev/sink) page ([source](https://github.com/vercel-labs/ui/tree/main/apps/docs/app/sink), Apache-2.0, see [sink/LICENSE](./sink/LICENSE) and [sink/NOTICE.md](./sink/NOTICE.md)): the same ~150 tiles, copy, classes, and styling, with every React demo translated to Ilha over this package (`bun run sink` serves it on `http://localhost:8151/` with rebuild-on-save). Demos keep their upstream tile ids, so `?only=` / `?uses=` / `?mode=` filtering works as upstream. Icons are Phosphor (MIT) rendered as inline SVG; fonts are Geist (OFL).
+The interactive sink demo (`ui-sdk.dev/sink` ported to Ilha over `@ilha/ui-sdk`) lives in [ilhajs/coatx](https://github.com/ilhajs/coatx/tree/main/sink).
 
 ## Development
 
-- `bun run sink` — build and serve the sink demo with rebuild-on-save
-- `bun run sink:build` — one-shot sink bundle
 - `bun run typecheck` — `tsc --noEmit`
 - `bun run test` — unit tests
 - `bun run build` — library build (`dist/`, via tsdown)
 
 ## License
 
-[MIT](./LICENSE) (the published package in `src/` and `dist/`). The sink demo in `sink/` is not published to npm and includes its own Apache-2.0 [LICENSE](./sink/LICENSE) and third-party [NOTICE.md](./sink/NOTICE.md).
+[MIT](./LICENSE).

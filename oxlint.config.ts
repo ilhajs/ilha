@@ -5,11 +5,7 @@ import core from "ultracite/oxlint/core";
 
 export default defineConfig({
   extends: [antiSlop, astro, core],
-  ignorePatterns: [
-    ...(core.ignorePatterns ?? []),
-    // Third-party Apache-2.0 port of vercel-labs/ui sink demo (not published).
-    "packages/ui-sdk/sink/**",
-  ],
+  ignorePatterns: core.ignorePatterns,
   overrides: [
     {
       // Ported 1:1 from @ui-sdk/solid over @ui-sdk/core: preserve upstream
