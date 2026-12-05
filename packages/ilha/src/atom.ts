@@ -372,8 +372,8 @@ export interface AtomFn {
   <R, W>(init: Atom.Writable<R, W>, options?: AtomOptions<R>): AtomHandle<R, W>;
   /**
    * An existing Effect atom, or a plain value. Store a function with
-   * `atom.lazy(() => fn)`; the `ilha/oxlint` rule `function-in-atom` flags
-   * `atom(fn)`.
+   * `atom.lazy(() => fn, { snapshot: false })`; the `ilha/oxlint` rule
+   * `function-in-atom` flags `atom(fn)`.
    */
   <A>(init: Atom.Atom<A> | A, options?: AtomOptions<A>): AtomHandle<A>;
   lazy: <A>(init: () => A, options?: AtomLazyOptions<A>) => AtomHandle<A>;

@@ -6,7 +6,8 @@ export type IlhaCode =
   | "ILHA004"
   | "ILHA005"
   | "ILHA006"
-  | "ILHA007";
+  | "ILHA007"
+  | "ILHA008";
 
 const DOCS_ORIGIN = "https://ilha.build/errors";
 
@@ -38,6 +39,10 @@ const CATALOG: Record<IlhaCode, { message: string; fix: string }> = {
   ILHA007: {
     fix: "Do not interpolate untrusted text into <script> or <style>; serialize data as JSON with the closing tag escaped.",
     message: "Unsafe raw text in a <script> or <style> element",
+  },
+  ILHA008: {
+    fix: "Pass { snapshot: false } for client-only values, or pass { schema } to encode and decode the value across SSR.",
+    message: "An atom holds a non-JSON-serializable value during SSR snapshot",
   },
 };
 

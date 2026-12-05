@@ -1,0 +1,57 @@
+---
+title: "ILHA008: Non-JSON-serializable atom value in SSR snapshot"
+description: renderToString refused to snapshot an atom value that JSON.stringify would strip or corrupt on hydration.
+---
+
+During `renderToString()`, Ilha serializes snapshotted atom values to JSON so `mount(host, Component, { hydrate: true })` restores them on the client. Values that JSON cannot represent — functions, `Date`, `Map`, `Set`, `BigInt`, symbols, class instances, or circular references — would silently turn into `null` or `{}` during hydration. Ilha throws `ILHA008` during SSR instead of shipping corrupted state.
+
+## Why it happens
+
+You stored a function, controller, or non-plain object in `atom()` or `atom.lazy()` without `{ snapshot: false }` or `{ schema }`.
+
+## Bad
+
+```tsx
+import { atom, renderToString } from "ilha";
+
+const ToastIsland = () => {
+  const controller = atom.lazy(() => ({ send: () => {} }));
+
+  return <button onclick={() => controller().send()}>Notify</button>;
+};
+
+await renderToString(ToastIsland);
+```
+
+## Fixed
+
+Opt out of snapshotting for client-only values with `{ snapshot: false }`:
+
+```tsx twoslash
+import { atom, renderToString } from "ilha";
+
+const ToastIsland = () => {
+  const controller = atom.lazy(() => ({ send: () => {} }), {
+    snapshot: false,
+  });
+
+  return <button onclick={() => controller().send()}>Notify</button>;
+};
+
+const html = await renderToString(ToastIsland);
+```
+
+Or pass an Effect `Schema` when you want server state encoded and decoded across SSR:
+
+```tsx twoslash
+import * as Schema from "effect/Schema";
+import { atom, renderToString } from "ilha";
+
+const Clock = () => {
+  const startedAt = atom(new Date(), { schema: Schema.Date });
+
+  return <time>{startedAt().toISOString()}</time>;
+};
+
+const html = await renderToString(Clock);
+```

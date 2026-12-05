@@ -102,19 +102,21 @@ export const renderToString = async (
     clearTimeout(timer);
   }
 
-  // Nothing can hydrate output without markers or snapshot: drop hole hosts.
-  const inner = serializeNode(root, !markers && !snapshot);
+  try {
+    // Nothing can hydrate output without markers or snapshot: drop hole hosts.
+    const inner = serializeNode(root, !markers && !snapshot);
 
-  // SAFETY: ssrValues are JSON-serializable snapshot seeds collected during SSR.
-  const state = snapshot
-    ? ` data-ilha-state="${escapeAttr(encodeSnapshot(runtime.ssrValues as SnapshotValue[]))}"`
-    : "";
+    // SAFETY: encodeSnapshot validates ssrValues (ILHA008) before JSON.stringify.
+    const state = snapshot
+      ? ` data-ilha-state="${escapeAttr(encodeSnapshot(runtime.ssrValues as SnapshotValue[]))}"`
+      : "";
 
-  close();
+    if (markers) {
+      return `<div data-ilha${state}>${inner}</div>`;
+    }
 
-  if (markers) {
-    return `<div data-ilha${state}>${inner}</div>`;
+    return state ? `<template${state}></template>${inner}` : inner;
+  } finally {
+    close();
   }
-
-  return state ? `<template${state}></template>${inner}` : inner;
 };

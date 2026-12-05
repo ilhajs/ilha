@@ -5,6 +5,7 @@ import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 
 import {
+  IlhaError,
   atom,
   context,
   createContext,
@@ -311,4 +312,126 @@ test("hydration keeps what was typed before the island woke", async () => {
   expect(host.querySelector("button")?.textContent).toBe("1");
   expect(input.value).toBe("typed early");
   wrapper.remove();
+});
+
+interface CircularNode {
+  self?: CircularNode;
+}
+
+class CustomBox {
+  readonly label = "box";
+}
+
+const WithSymbol = () => {
+  const sym = atom.lazy(() => Symbol("x"));
+
+  return <span>{sym().description}</span>;
+};
+
+const WithCustomClass = () => {
+  const box = atom.lazy(() => new CustomBox());
+
+  return <span>{box().label}</span>;
+};
+
+const WithNestedFn = () => {
+  const ctrl = atom.lazy(() => ({ send: () => "hi" }));
+
+  return <span>{ctrl().send()}</span>;
+};
+
+const WithDate = () => {
+  const dt = atom(new Date(ISO));
+
+  return <span>{dt().toISOString()}</span>;
+};
+
+const WithMap = () => {
+  const map = atom.lazy(() => new Map([["a", 1]]));
+
+  return <span>{map().size}</span>;
+};
+
+const WithBigInt = () => {
+  const big = atom(10n);
+
+  return <span>{String(big())}</span>;
+};
+
+const WithCircular = () => {
+  const node = atom.lazy(() => {
+    const obj: CircularNode = {};
+    obj.self = obj;
+
+    return obj;
+  });
+
+  return <span>{node().self ? "ok" : ""}</span>;
+};
+
+const ClientController = () => {
+  const ctrl = atom.lazy(() => ({ send: () => "fired" }), {
+    snapshot: false,
+  });
+
+  const out = atom("idle");
+
+  return (
+    <button type="button" onclick={() => out.set(ctrl().send())}>
+      {out()}
+    </button>
+  );
+};
+
+const StaticOnly = () => {
+  const map = atom.lazy(() => new Map([["k", "v"]]));
+
+  return <span>{map().get("k")}</span>;
+};
+
+const SharedRef = () => {
+  const shared = { ok: true };
+  const pair = atom([shared, shared]);
+
+  return <span>{pair().length}</span>;
+};
+
+const expectIlha008 = async (C: Component, expectedDetail: string) => {
+  let caught: IlhaError | undefined;
+
+  try {
+    await renderToString(C);
+  } catch (error) {
+    caught = error instanceof IlhaError ? error : undefined;
+  }
+
+  expect(caught?.code).toBe("ILHA008");
+  expect(caught?.message).toContain(`(${expectedDetail})`);
+};
+
+test("SSR rejects non-JSON-serializable atom values with ILHA008", async () => {
+  await expectIlha008(WithNestedFn, "function");
+  await expectIlha008(WithSymbol, "symbol");
+  await expectIlha008(WithDate, "Date");
+  await expectIlha008(WithMap, "Map");
+  await expectIlha008(WithBigInt, "bigint");
+  await expectIlha008(WithCustomClass, "CustomBox");
+  await expectIlha008(WithCircular, "circular reference");
+});
+
+test("non-serializable atoms succeed with snapshot: false or renderToString({ snapshot: false })", async () => {
+  const { host, wrapper } = await hydrated(ClientController);
+  expect(host.querySelector("button")?.textContent).toBe("idle");
+  host.querySelector("button")?.click();
+  await settle();
+  expect(host.querySelector("button")?.textContent).toBe("fired");
+  wrapper.remove();
+
+  const html = await renderToString(StaticOnly, { snapshot: false });
+  expect(html).toContain("v");
+});
+
+test("shared non-circular plain objects pass SSR snapshot validation", async () => {
+  const html = await renderToString(SharedRef);
+  expect(html).toContain("2");
 });

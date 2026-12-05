@@ -37,6 +37,7 @@ test("every code formats message, fix and docs", () => {
     "ILHA005",
     "ILHA006",
     "ILHA007",
+    "ILHA008",
   ];
 
   for (const code of codes) {
@@ -88,6 +89,12 @@ const List = () => (
 const MismatchApp = () => <section>ok</section>;
 
 const ScriptApp = () => <script>{"x</script><img src=x>"}</script>;
+
+const NonSerializableApp = () => {
+  const controller = atom.lazy(() => ({ send: () => "ok" }));
+
+  return <button type="button">{controller().send()}</button>;
+};
 
 test("ILHA001: primitive with no active component", () => {
   const err = catchError(() => {
@@ -204,4 +211,18 @@ test("ILHA007: unsafe raw text in <script>", async () => {
   }
 
   expect(code).toBe("ILHA007");
+});
+
+test("ILHA008: non-JSON-serializable atom value during SSR snapshot", async () => {
+  let caught: IlhaError | undefined;
+
+  try {
+    await renderToString(NonSerializableApp);
+  } catch (error) {
+    caught = error instanceof IlhaError ? error : undefined;
+  }
+
+  expect(caught?.code).toBe("ILHA008");
+  expect(caught?.message).toContain("(function)");
+  expect(caught?.docs).toBe("https://ilha.build/errors/ILHA008");
 });

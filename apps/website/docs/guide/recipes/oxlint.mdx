@@ -95,4 +95,4 @@ A component returned from `.map()` needs a stable `key` so Ilha keeps each insta
 
 ### `function-in-atom`
 
-`atom()` takes a value, an Effect atom, an effect, or a stream — not a function. TypeScript reports the same mistake with a pointer to `atom.lazy`. Use `atom.lazy(() => …)` for one-time init or to store a function, and `atom(Atom.map(...))` or `atom(Atom.transform(...))` for derived values.
+`atom()` takes a value, an Effect atom, an effect, or a stream — not a function. TypeScript reports the same mistake with a pointer to `atom.lazy`. Use `atom.lazy(() => …)` for one-time init, `atom.lazy(() => fn, { snapshot: false })` to store a function across SSR, and `atom(Atom.map(...))` or `atom(Atom.transform(...))` for derived values.

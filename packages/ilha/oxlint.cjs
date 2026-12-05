@@ -665,7 +665,7 @@ const functionInAtom = {
     },
     messages: {
       derived: `atom(() => …) is not supported. Fix: use atom.lazy(() => …) for one-time init, or atom(Atom.map(...)) / atom(Atom.transform(...)) for derived values. ${see("function-in-atom")}`,
-      init: `atom({{name}}) is not valid. Fix: use atom.lazy(() => {{name}}) to store a function value. ${see("function-in-atom")}`,
+      init: `atom({{name}}) is not valid. Fix: use atom.lazy(() => {{name}}, { snapshot: false }) to store a function value. ${see("function-in-atom")}`,
     },
     schema: [],
     type: "problem",

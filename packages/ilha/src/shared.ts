@@ -7,8 +7,22 @@ export const SLOT_ATTR = "data-ilha-slot";
 
 export type AnyFn = (...args: never[]) => void;
 
-export const isString = <T>(value: T): value is Extract<T, string> =>
+export const isString = <T>(
+  value: T
+): value is T & (unknown extends T ? string : Extract<T, string>) =>
   typeof value === "string";
+
+export const isBoolean = <T>(value: T): value is Extract<T, boolean> =>
+  typeof value === "boolean";
+
+export const isNumber = <T>(value: T): value is Extract<T, number> =>
+  typeof value === "number";
+
+export const isSymbol = <T>(value: T): value is Extract<T, symbol> =>
+  typeof value === "symbol";
+
+export const isBigInt = <T>(value: T): value is Extract<T, bigint> =>
+  typeof value === "bigint";
 
 export const isFunction = <T>(value: T): value is Extract<T, AnyFn> =>
   typeof value === "function";
