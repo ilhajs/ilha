@@ -77,9 +77,10 @@ export const serializeStyleAttr = (value: string | StyleObject): string => {
         SAFE_CSS_PROP.test(k) &&
         isSafeStyleValue(String(v))
     )
-    .map(
-      ([k, v]) =>
-        `${(k ?? "").replaceAll(/[A-Z]/gu, (m) => `-${m.toLowerCase()}`)}:${String(v)}`
+    .map(([k, v]) =>
+      k.startsWith("--")
+        ? `${k}:${String(v)}`
+        : `${(k ?? "").replaceAll(/[A-Z]/gu, (m) => `-${m.toLowerCase()}`)}:${String(v)}`
     )
     .join(";");
 };

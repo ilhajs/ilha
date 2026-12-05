@@ -188,13 +188,15 @@ function mergeLiveAttrs(ownAttrs: Attrs, live: Attrs | undefined): Attrs {
 // virtualized row's `top`.
 function mergeStyles(
   user: unknown,
-  part: Record<string, string>
+  part: Record<string, string> | string
 ): Record<string, string> | ((state: unknown) => Record<string, string>) {
+  const partObject =
+    typeof part === "string" ? styleObject(part) : (part ?? {});
   const combine = (style: unknown) => ({
     ...(typeof style === "string"
       ? styleObject(style)
       : (style as Record<string, string> | undefined)),
-    ...part,
+    ...partObject,
   });
 
   return typeof user === "function"
@@ -1112,7 +1114,10 @@ function slotProps(
       user.style !== null &&
       user.style !== undefined
     ) {
-      return mergeStyles(user.style, current.style as Record<string, string>);
+      return mergeStyles(
+        user.style,
+        current.style as Record<string, string> | string
+      );
     }
 
     if (key in current) {
