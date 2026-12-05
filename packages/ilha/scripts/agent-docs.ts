@@ -134,6 +134,11 @@ const SUBPATHS: readonly Subpath[] = [
     summary:
       "Separate package: in-browser inspector built on `ilha/debug` — see /guide/devtools.",
   },
+  {
+    name: "@ilha/ui-sdk",
+    summary:
+      "Separate package: headless UI components over `@ui-sdk/core` — see /guide/ui/ui-sdk.",
+  },
 ];
 
 const ERROR_CODES: readonly (readonly [string, string])[] = [
@@ -144,6 +149,7 @@ const ERROR_CODES: readonly (readonly [string, string])[] = [
   ["ILHA005", "Duplicate key among sibling components (warning)"],
   ["ILHA006", "Hydration mismatch (warning)"],
   ["ILHA007", "Unsafe raw text in <script>/<style> during renderToString"],
+  ["ILHA008", "Atom holds a non-JSON-serializable value during SSR snapshot"],
 ];
 
 const read = (file: string): string =>
