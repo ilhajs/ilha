@@ -61,7 +61,7 @@ Ilha has no portal primitive, so popups, dialogs, menus, popovers, selects, and 
 
 ## Sink demo
 
-The interactive sink demo (`ui-sdk.dev/sink` ported to Ilha over `@ilha/ui-sdk`) lives in [ilhajs/coatx](https://github.com/ilhajs/coatx/tree/main/sink).
+The interactive sink demo (`ui-sdk.dev/sink` ported to Ilha over `@ilha/ui-sdk`) lives in [ilhajs/coatx](https://github.com/ilhajs/coatx/tree/main/website/src/sink) — [live demo](https://ilhajs.github.io/coatx/sink).
 
 ## Development
 

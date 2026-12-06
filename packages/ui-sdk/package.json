@@ -1,6 +1,6 @@
 {
   "name": "@ilha/ui-sdk",
-  "version": "0.1.0",
+  "version": "0.1.0-beta.1",
   "description": "Ilha bindings for vercel-labs/ui headless behaviors over @ui-sdk/core",
   "keywords": [
     "a11y",

@@ -194,4 +194,14 @@ describe("Label, Separator, Meter, Progress", () => {
     expect(ui.query('[role="progressbar"]') !== null).toBe(true);
     ui.unmount();
   });
+
+  test("string user style merges with the core string style", async () => {
+    const ui = render(() => <Progress value={40} style="color:red" />);
+    await ui.settled();
+    const style = ui.query('[role="progressbar"]')?.getAttribute("style") ?? "";
+    expect(style).toContain("--progress-value");
+    expect(style).toContain("color: red");
+    expect(style).not.toContain("0:");
+    ui.unmount();
+  });
 });

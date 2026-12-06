@@ -76,6 +76,7 @@ Types: `AtomEquality`, `AtomHandle`, `AtomLazyOptions`, `AtomOptions`, `Componen
 - `ilha/debug` — `inspect()` returns JSON-serializable trees of live islands; `roots()`, `onChange()` — see /guide/devtools.
 - `ilha/oxlint` — Oxlint JS plugin enforcing ilha rules — see /guide/recipes/oxlint.
 - `@ilha/devtools` — Separate package: in-browser inspector built on `ilha/debug` — see /guide/devtools.
+- `@ilha/ui-sdk` — Separate package: headless UI components over `@ui-sdk/core` — see /guide/ui/ui-sdk.
 
 ## Errors
 
@@ -90,6 +91,7 @@ Every diagnostic is an `IlhaError` (or a console warning) with a stable code, a 
 | [ILHA005](https://ilha.build/errors/ILHA005) | Duplicate key among sibling components (warning) |
 | [ILHA006](https://ilha.build/errors/ILHA006) | Hydration mismatch (warning) |
 | [ILHA007](https://ilha.build/errors/ILHA007) | Unsafe raw text in <script>/<style> during renderToString |
+| [ILHA008](https://ilha.build/errors/ILHA008) | Atom holds a non-JSON-serializable value during SSR snapshot |
 
 Details and fixes: https://ilha.build/errors
 

@@ -144,6 +144,20 @@ test("rejects css url escapes and data urls in string styles", () => {
   expect(dataUrl.style.background).toBe("");
 });
 
+test("keeps case-sensitive custom property names verbatim", async () => {
+  const el = paint(h("div", { style: { "--x-backgroundColor": "red" } }));
+  const attr = el.querySelector("div")?.getAttribute("style") ?? "";
+  expect(attr).toContain("--x-backgroundColor");
+  expect(attr).not.toContain("--x-background-color");
+
+  const html = await renderToString(() =>
+    h("div", { style: { "--x-backgroundColor": "red" } })
+  );
+
+  expect(html).toContain("--x-backgroundColor");
+  expect(html).not.toContain("--x-background-color");
+});
+
 test("rejects javascript: href during renderToString", async () => {
   const html = await renderToString(() => h("a", { href: jsAlertHref }, "x"));
   expect(html).not.toContain(jsAlertHref);
