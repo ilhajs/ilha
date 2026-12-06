@@ -3,7 +3,7 @@ title: "ILHA008: Non-JSON-serializable atom value in SSR snapshot"
 description: renderToString refused to snapshot an atom value that JSON.stringify would strip or corrupt on hydration.
 ---
 
-During `renderToString()`, Ilha serializes snapshotted atom values to JSON so `mount(host, Component, { hydrate: true })` restores them on the client. Values that JSON cannot represent — functions, `Date`, `Map`, `Set`, `BigInt`, symbols, class instances, or circular references — would silently turn into `null` or `{}` during hydration. Ilha throws `ILHA008` during SSR instead of shipping corrupted state.
+During `renderToString()`, Ilha serializes snapshotted atom values to JSON so `mount(host, Component, { hydrate: true })` restores them on the client. Values that JSON cannot represent — functions, `Date`, `Map`, `Set`, `BigInt`, `NaN`, `Infinity`, symbols, class instances, or circular references — would silently turn into `null` or `{}` during hydration. Ilha throws `ILHA008` during SSR instead of shipping corrupted state.
 
 ## Why it happens
 

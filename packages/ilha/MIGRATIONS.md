@@ -241,7 +241,7 @@ h("button", { type: "button", onclick: () => go() }, "x");
 
 - Status: changed
 - Import: `ilha`
-- Replacement: renderToString throws ILHA008 when a snapshotted atom holds a value JSON cannot round-trip (functions, Date, Map, Set, BigInt, symbols, class instances, circular references) instead of hydrating it as null or {}. Pass { snapshot: false } for client-only values or { schema } to encode and decode them across SSR.
+- Replacement: renderToString throws ILHA008 when a snapshotted atom holds a value JSON cannot round-trip (functions, Date, Map, Set, BigInt, NaN, Infinity, symbols, class instances, circular references) instead of hydrating it as null or {}. Pass { snapshot: false } for client-only values or { schema } (from effect/Schema) to encode and decode them across SSR.
 - Docs: https://ilha.build/errors/ILHA008
 
 Before:
@@ -254,6 +254,8 @@ const startedAt = atom(new Date());
 After:
 
 ```ts
+import * as Schema from "effect/Schema";
+
 const controller = atom.lazy(() => ({ send: () => {} }), { snapshot: false });
 const startedAt = atom(new Date(), { schema: Schema.Date });
 ```

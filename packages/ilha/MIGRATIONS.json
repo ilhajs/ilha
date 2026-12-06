@@ -117,10 +117,10 @@
       "kind": "changed",
       "api": "atom, atom.lazy, renderToString",
       "import": "ilha",
-      "replacement": "renderToString throws ILHA008 when a snapshotted atom holds a value JSON cannot round-trip (functions, Date, Map, Set, BigInt, symbols, class instances, circular references) instead of hydrating it as null or {}. Pass { snapshot: false } for client-only values or { schema } to encode and decode them across SSR.",
+      "replacement": "renderToString throws ILHA008 when a snapshotted atom holds a value JSON cannot round-trip (functions, Date, Map, Set, BigInt, NaN, Infinity, symbols, class instances, circular references) instead of hydrating it as null or {}. Pass { snapshot: false } for client-only values or { schema } (from effect/Schema) to encode and decode them across SSR.",
       "docs": "https://ilha.build/errors/ILHA008",
       "before": "const controller = atom.lazy(() => ({ send: () => {} }));\nconst startedAt = atom(new Date());",
-      "after": "const controller = atom.lazy(() => ({ send: () => {} }), { snapshot: false });\nconst startedAt = atom(new Date(), { schema: Schema.Date });"
+      "after": "import * as Schema from \"effect/Schema\";\n\nconst controller = atom.lazy(() => ({ send: () => {} }), { snapshot: false });\nconst startedAt = atom(new Date(), { schema: Schema.Date });"
     }
   ]
 }
