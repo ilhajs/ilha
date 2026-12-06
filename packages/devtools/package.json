@@ -58,7 +58,7 @@
   "devDependencies": {
     "@ilha/model": "^0.2.1",
     "effect": "^4.1.6",
-    "ilha": "^0.17.1"
+    "ilha": "^0.17.2"
   },
   "peerDependencies": {
     "@ilha/model": ">=0.1.1",

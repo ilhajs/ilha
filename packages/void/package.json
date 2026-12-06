@@ -60,7 +60,7 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "ilha": "^0.17.1",
+    "ilha": "^0.17.2",
     "vite": "^8.4.0",
     "void": "^1.12.0"
   },
