@@ -15,7 +15,7 @@
   "dependencies": {
     "effect": "^4.1.6",
     "hono": "^4.13.23",
-    "ilha": "^0.17.1"
+    "ilha": "^0.17.2"
   },
   "devDependencies": {
     "@ilha/void": "^0.1.9",

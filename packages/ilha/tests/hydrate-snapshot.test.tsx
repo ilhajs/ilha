@@ -358,6 +358,18 @@ const WithBigInt = () => {
   return <span>{String(big())}</span>;
 };
 
+const WithNonFinite = () => {
+  const ratio = atom({ value: Number.POSITIVE_INFINITY });
+
+  return <span>{String(ratio().value)}</span>;
+};
+
+const WithNaN = () => {
+  const score = atom(Number.NaN);
+
+  return <span>{String(score())}</span>;
+};
+
 const WithCircular = () => {
   const node = atom.lazy(() => {
     const obj: CircularNode = {};
@@ -417,6 +429,8 @@ test("SSR rejects non-JSON-serializable atom values with ILHA008", async () => {
   await expectIlha008(WithBigInt, "bigint");
   await expectIlha008(WithCustomClass, "CustomBox");
   await expectIlha008(WithCircular, "circular reference");
+  await expectIlha008(WithNonFinite, "non-finite number");
+  await expectIlha008(WithNaN, "non-finite number");
 });
 
 test("non-serializable atoms succeed with snapshot: false or renderToString({ snapshot: false })", async () => {

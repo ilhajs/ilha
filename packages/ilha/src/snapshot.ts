@@ -65,12 +65,16 @@ const findNonSerializableKind = (
   value: SnapshotValue | undefined,
   seen: Set<SnapshotContainer>
 ): string | undefined => {
+  if (isNumber(value)) {
+    // JSON.stringify turns NaN and ±Infinity into null.
+    return Number.isFinite(value) ? undefined : "non-finite number";
+  }
+
   if (
     value === null ||
     value === undefined ||
     isString(value) ||
-    isBoolean(value) ||
-    isNumber(value)
+    isBoolean(value)
   ) {
     return undefined;
   }
