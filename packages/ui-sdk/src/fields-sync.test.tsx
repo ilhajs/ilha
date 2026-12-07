@@ -1,4 +1,4 @@
-// Fields slice sync tests: behavior ported from `@ui-sdk/solid` beta.3 to beta.23.
+// Fields slice sync tests: behavior ported from `@ui-sdk/solid` beta.3 to beta.24.
 import { describe, expect, test } from "bun:test";
 
 import { createColorPickerController } from "@ui-sdk/core/color-picker";
@@ -40,9 +40,11 @@ import {
 } from "./segmented-control.tsx";
 import type { SegmentedControlIndicatorState } from "./segmented-control.tsx";
 import { useShortcutHint } from "./shortcuts.ts";
+import { Slider, SliderControl, SliderThumb, SliderTrack } from "./slider.tsx";
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "./tabs.tsx";
 import type { TabsIndicatorState } from "./tabs.tsx";
 import { Textarea } from "./textarea.tsx";
+import { Toggle, ToggleGroup } from "./toggle.tsx";
 import {
   TokenInput,
   TokenInputEditor,
@@ -532,6 +534,100 @@ describe("token input", () => {
     bump();
     await ui.settled();
     expect(editor().textContent).toContain("hello");
+    ui.unmount();
+  });
+});
+
+describe("controlled group members (d8eb28a0)", () => {
+  test("a controlled toggle group's members settle pressed on the same value", async () => {
+    let get!: () => string[];
+    const ui = render(() => {
+      const value = atom<string[]>([]);
+      get = () => value();
+
+      return (
+        <ToggleGroup
+          aria-label="Feedback"
+          value={value()}
+          onValueChange={(next) => value.set(next)}
+        >
+          <Toggle value="good" aria-label="Good">
+            Good
+          </Toggle>
+          <Toggle value="bad" aria-label="Bad">
+            Bad
+          </Toggle>
+        </ToggleGroup>
+      );
+    });
+
+    await ui.settled();
+    expect(ui.query('[aria-label="Good"]')?.getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    await ui.click('[aria-label="Good"]');
+    await ui.settled();
+    expect(get()).toEqual(["good"]);
+    expect(ui.query('[aria-label="Good"]')?.getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    expect(ui.query('[aria-label="Bad"]')?.getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    ui.unmount();
+  });
+
+  test("a controlled checkbox group's members settle checked on the same value", async () => {
+    let get!: () => string[];
+    const ui = render(() => {
+      const value = atom<string[]>([]);
+      get = () => value();
+
+      return (
+        <CheckboxGroup
+          aria-label="Toppings"
+          value={value()}
+          onValueChange={(next) => value.set(next)}
+          allValues={["cheese", "basil"]}
+        >
+          <Checkbox value="cheese" aria-label="Cheese" />
+          <Checkbox value="basil" aria-label="Basil" />
+        </CheckboxGroup>
+      );
+    });
+
+    await ui.settled();
+    await ui.click('[aria-label="Cheese"]');
+    await ui.settled();
+    expect(get()).toEqual(["cheese"]);
+    expect(
+      ui.query('[aria-label="Cheese"]')?.getAttribute("aria-checked")
+    ).toBe("true");
+    expect(ui.query('[aria-label="Basil"]')?.getAttribute("aria-checked")).toBe(
+      "false"
+    );
+    ui.unmount();
+  });
+});
+
+describe("slider thumb alignment (22760792)", () => {
+  test("edge alignment keeps the thumb inside the track", async () => {
+    const ui = render(() => (
+      <Slider defaultValue={30} aria-label="Volume" thumbAlignment="edge">
+        <SliderControl>
+          <SliderTrack>
+            <SliderThumb aria-label="Volume" />
+          </SliderTrack>
+        </SliderControl>
+      </Slider>
+    ));
+
+    await ui.settled();
+    // The visual thumb (not the hidden range input carrying the role) is
+    // placed at its value and translated back inside the track.
+    expect(
+      ui.query<HTMLElement>('[data-slot="slider-thumb"]')?.getAttribute("style")
+    ).toContain("inset-inline-start: 30%");
     ui.unmount();
   });
 });

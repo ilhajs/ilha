@@ -1,6 +1,6 @@
 # @ilha/ui-sdk
 
-[Ilha](https://github.com/ilhajs/ilha) bindings for [vercel-labs/ui](https://github.com/vercel-labs/ui) headless behaviors: the `@ui-sdk/solid` package (`v0.1.0-beta.23`) ported to Ilha atoms over the framework-free `@ui-sdk/core` (`v0.1.0-beta.23`).
+[Ilha](https://github.com/ilhajs/ilha) bindings for [vercel-labs/ui](https://github.com/vercel-labs/ui) headless behaviors: the `@ui-sdk/solid` package (`v0.1.0-beta.24`) ported to Ilha atoms over the framework-free `@ui-sdk/core` (`v0.1.0-beta.24`).
 
 - **Headless and unstyled** — zero CSS shipped, no tailwind/cva/clsx. State drives `class` / `style` / `children` functions; `data-*` / `aria-*` come from `@ui-sdk/core`, so a11y and keyboard behavior match the Solid package.
 - **Same public shape** — `usePrimitive`, `usePart`, `createParts`, `PartProps`, `PrimitiveHandle`, per-component controllers, and `*Options` / `*State` / `*Api` types are all re-exported from `@ui-sdk/core` across 80+ tree-shakeable subpath exports.
@@ -9,7 +9,7 @@
 ## Install
 
 ```sh
-bun add @ilha/ui-sdk @ui-sdk/core@0.1.0-beta.23 ilha effect
+bun add @ilha/ui-sdk @ui-sdk/core@0.1.0-beta.24 ilha effect
 ```
 
 Import from the root barrel or any component subpath:
@@ -21,6 +21,8 @@ import { Switch } from "@ilha/ui-sdk/switch";
 ## Styling with StyleX
 
 `@ilha/ui-sdk` works out of the box with [StyleX](https://stylexjs.com/docs/learn/): both `stylex.props(...)` (`className` + `style`) and `stylex.attrs(...)` (`class` + `style`) spread cleanly onto any component part, merge with `class` props, and preserve dynamic camelCase CSS custom properties (`--x-*`) alongside `@ui-sdk/core`'s imperative popover and positioning styles.
+
+Core ships its cascade layer and server rules separately: import `@ui-sdk/core/layer.css` once in your app. Under [coatx](https://coatx.ilha.build) import only that file, not `@ui-sdk/core/web.css`, so coatx's own layer order wins.
 
 ```tsx
 import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";

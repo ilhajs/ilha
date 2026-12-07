@@ -26,9 +26,11 @@ import type { PartProps, PrimitiveHandle } from "./primitive.ts";
 const parts = createParts(checkbox, { indicator: "span" });
 
 // The group's own context, so a checkbox can join a group without bundling it.
-const CheckboxGroupContext = createContext<PrimitiveHandle<
-  typeof checkboxGroupPrimitive
-> | null>(null);
+// A controlled `value` reaches checkboxes from the props, in the flush it changes.
+const CheckboxGroupContext = createContext<{
+  handle: PrimitiveHandle<typeof checkboxGroupPrimitive>;
+  value: () => readonly string[] | undefined;
+} | null>(null);
 
 // The field the group joined, so a checkbox joins only a field of its own.
 const GroupFieldContext = createContext<FieldContextValue | null>(null);
@@ -50,8 +52,11 @@ function Checkbox(
 
   // Made once. A new function on each options run hands the options over again
   // in the group's own update, and the parent checkbox then shows stale state.
-  const groupApi = group ? () => group.api : undefined;
-
+  const groupApi = group ? () => group.handle.api : undefined;
+  // A controlled `value` reaches checkboxes from the props, in the flush it
+  // changes. Copied: core reads the array across flushes, and `undefined`
+  // (uncontrolled) must stay `undefined`, since core treats `[]` as "none pressed".
+  const groupValue = group?.value();
   const handle = usePrimitive(checkbox, () => ({
     checked: props.checked,
     controller: props.controller,
@@ -60,6 +65,7 @@ function Checkbox(
     disabled: props.disabled || fieldControl?.disabled(),
     form: props.form,
     group: groupApi,
+    groupValue: groupValue === undefined ? undefined : [...groupValue],
     name: props.name ?? (group ? undefined : fieldControl?.name()),
     onCheckedChange: props.onCheckedChange,
     parent: props.parent,
@@ -148,7 +154,9 @@ function CheckboxGroup<T extends string = string>(
   );
 
   return provided(
-    <CheckboxGroupContext.Provider value={group}>
+    <CheckboxGroupContext.Provider
+      value={{ handle: group, value: () => props.value }}
+    >
       <GroupFieldContext.Provider value={context(FieldContext)()}>
         {usePart(
           group,

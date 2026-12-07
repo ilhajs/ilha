@@ -1,5 +1,5 @@
 // Adapter-sync tests: behavior parity for the adapter slice with
-// `@ui-sdk/solid` beta.3 → beta.23 (primitive, controller-target, popup,
+// `@ui-sdk/solid` beta.3 → beta.24 (primitive, controller-target, popup,
 // dialog-parts, popover, overlays, dialog, tooltip, hover-card, drawer).
 import { describe, expect, spyOn, test } from "bun:test";
 

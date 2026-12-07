@@ -1,4 +1,4 @@
-// Collections-sync tests: behavior parity with `@ui-sdk/solid` beta.23 for
+// Collections-sync tests: behavior parity with `@ui-sdk/solid` beta.24 for
 // the list/menu/tree slice (menu, menubar, select, combobox, listbox,
 // autocomplete, command, trigger-menu, form-inputs, list-text, tree,
 // async-options). Each describe maps to an upstream commit in the sync batch.
@@ -50,6 +50,8 @@ import {
   SelectContent,
   SelectGroup,
   SelectItem,
+  SelectScrollDownArrow,
+  SelectScrollUpArrow,
   SelectSelectAll,
   SelectTrigger,
   SelectValue,
@@ -717,6 +719,33 @@ describe("tree groups and parts (795748d3, 12431a42)", () => {
     setDisabled(true);
     await ui.settled();
     expect(label()?.dataset.disabled !== undefined).toBe(true);
+    ui.unmount();
+  });
+});
+
+describe("select scroll arrows (e5c01c9a)", () => {
+  test("scroll arrows render around an open list", async () => {
+    const ui = render(() => (
+      <Select items={["a", "b"]} placeholder="Pick" defaultOpen>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectScrollUpArrow />
+          <SelectItem value="a">Apple</SelectItem>
+          <SelectItem value="b">Berry</SelectItem>
+          <SelectScrollDownArrow />
+        </SelectContent>
+      </Select>
+    ));
+
+    await ui.settled();
+    expect(ui.query('[data-slot="select-scroll-up-arrow"]') !== null).toBe(
+      true
+    );
+    expect(ui.query('[data-slot="select-scroll-down-arrow"]') !== null).toBe(
+      true
+    );
     ui.unmount();
   });
 });

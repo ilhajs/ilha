@@ -1,6 +1,6 @@
 {
   "name": "@ilha/ui-sdk",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Ilha bindings for vercel-labs/ui headless behaviors over @ui-sdk/core",
   "keywords": [
     "a11y",
@@ -378,12 +378,12 @@
   "devDependencies": {
     "@stylexjs/stylex": "^0.19.2",
     "@types/bun": "^1.4.5",
-    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/core": "0.1.0-beta.24",
     "effect": "^4.1.6",
     "ilha": "^0.17.2"
   },
   "peerDependencies": {
-    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/core": "0.1.0-beta.24",
     "effect": "^4.1.4",
     "ilha": ">=0.17.1"
   }

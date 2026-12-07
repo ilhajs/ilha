@@ -25,9 +25,11 @@ import { useToolbarScope } from "./toolbar-context.ts";
 const parts = createParts(toggle, { icon: "span" });
 
 // The group's own context, so a toggle can join a group without bundling it.
-const ToggleGroupContext = createContext<PrimitiveHandle<
-  typeof toggleGroupPrimitive
-> | null>(null);
+// A controlled `value` reaches toggles from the props, in the flush it changes.
+const ToggleGroupContext = createContext<{
+  handle: PrimitiveHandle<typeof toggleGroupPrimitive>;
+  value: () => readonly string[] | undefined;
+} | null>(null);
 
 /**
  * A button that stays pressed. Inside a ToggleGroup, the group decides whether it's pressed.
@@ -43,13 +45,18 @@ function Toggle(
   const group = context(ToggleGroupContext)();
   const toolbar = useToolbarScope();
 
+  // A controlled `value` reaches toggles from the props, in the flush it
+  // changes. Copied: core reads the array across flushes, and `undefined`
+  // (uncontrolled) must stay `undefined`, since core treats `[]` as "none pressed".
+  const groupValue = group?.value();
   const handle = usePrimitive(toggle, () => ({
     controller: props.controller,
     debug: props.debug,
     defaultPressed: props.defaultPressed,
     disabled: props.disabled,
     focusableWhenDisabled: props.focusableWhenDisabled,
-    group: group ? () => group.api : undefined,
+    group: group ? () => group.handle.api : undefined,
+    groupValue: groupValue === undefined ? undefined : [...groupValue],
     onPressedChange: props.onPressedChange,
     pressed: props.pressed,
     toolbar: toolbar?.(),
@@ -121,7 +128,9 @@ function ToggleGroup<T extends string = string>(
   );
 
   return provided(
-    <ToggleGroupContext.Provider value={group}>
+    <ToggleGroupContext.Provider
+      value={{ handle: group, value: () => props.value }}
+    >
       {usePart(group, "group", undefined, rest, "div")}
     </ToggleGroupContext.Provider>
   );

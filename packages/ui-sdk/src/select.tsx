@@ -62,6 +62,8 @@ const parts = createParts(selectPrimitive, {
   status: "div",
   clear: "button",
   arrow: "div",
+  "scroll-up-arrow": "div",
+  "scroll-down-arrow": "div",
 });
 
 const SelectContext = createContext<PrimitiveHandle<
@@ -596,6 +598,18 @@ const SelectClear = parts.Clear;
 const SelectArrow = parts.Arrow;
 
 /**
+ * Scrolls the list up while the pointer rests on it. Hidden while the list is at its top.
+ * @stable
+ */
+const SelectScrollUpArrow = parts.ScrollUpArrow;
+
+/**
+ * Scrolls the list down while the pointer rests on it. Hidden while the list is at its bottom.
+ * @stable
+ */
+const SelectScrollDownArrow = parts.ScrollDownArrow;
+
+/**
  * The select's items rendered with its parts: an option per item, groups
  * with their labels, and separators.
  * @stable
@@ -644,6 +658,7 @@ export type {
   SelectPrimitive,
   SelectQueryChangeReason,
   SelectSelectAllState,
+  SelectSharedOptions,
   SelectStatusState,
   SelectTriggerProps,
   SelectTriggerState,
@@ -670,6 +685,8 @@ export {
   SelectLabel,
   SelectList,
   type SelectProps,
+  SelectScrollDownArrow,
+  SelectScrollUpArrow,
   SelectSelectAll,
   SelectSeparator,
   SelectStatus,

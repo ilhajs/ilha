@@ -89,6 +89,7 @@ function Slider<Value extends number | number[] = number | number[]>(
     step: props.step,
     largeStep: props.largeStep,
     minStepsBetweenThumbs: props.minStepsBetweenThumbs,
+    thumbAlignment: props.thumbAlignment,
     orientation: props.orientation,
     disabled: props.disabled || field?.disabled(),
     readOnly: props.readOnly,
