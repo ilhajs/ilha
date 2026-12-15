@@ -1,92 +1,262 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
-@import "tw-animate-css";
+
+/* ui-sdk's layer declares first; its rules only cover SSR markup helpers. */
+@import "@ui-sdk/core/layer.css";
+/* coatx component CSS for the recipes used across the docs and landing. */
+@import "coatx/styles.css" layer(coatx);
 
 @source "./pages";
 @source "./src/components";
 
-@plugin "daisyui";
+/* ============================================================
+ * Coastal editorial theme
+ *
+ * Warm ivory surfaces, deep ink type, saturated ocean blue, and
+ * technical monospaced details. Both palettes are oklch and switch
+ * on Blume's `data-theme="dark"` attribute on <html>.
+ * ============================================================ */
 
-@plugin "daisyui/theme" {
-  name: "light";
-  default: true;
-  prefersdark: false;
-  color-scheme: "light";
-  --color-base-100: oklch(100% 0 0);
-  --color-base-200: oklch(98% 0 0);
-  --color-base-300: oklch(95% 0 0);
-  --color-base-content: oklch(21% 0.006 285.885);
-  --color-primary: oklch(58% 0.158 241.966);
-  --color-primary-content: oklch(97% 0.014 254.604);
-  --color-secondary: oklch(65% 0.241 354.308);
-  --color-secondary-content: oklch(94% 0.028 342.258);
-  --color-accent: oklch(51% 0.262 276.966);
-  --color-accent-content: oklch(96% 0.018 272.314);
-  --color-neutral: oklch(14% 0.005 285.823);
-  --color-neutral-content: oklch(92% 0.004 286.32);
-  --color-info: oklch(74% 0.16 232.661);
-  --color-info-content: oklch(97% 0.013 236.62);
-  --color-success: oklch(76% 0.177 163.223);
-  --color-success-content: oklch(37% 0.077 168.94);
-  --color-warning: oklch(82% 0.189 84.429);
-  --color-warning-content: oklch(41% 0.112 45.904);
-  --color-error: oklch(71% 0.194 13.428);
-  --color-error-content: oklch(27% 0.105 12.094);
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
+:root {
+  color-scheme: light;
+
+  /* Surfaces (paired with foregrounds for contrast) */
+  --nb-background: oklch(0.972 0.012 85);
+  --nb-foreground: oklch(0.22 0.022 250);
+
+  --nb-card: oklch(0.994 0.006 85);
+  --nb-card-foreground: var(--nb-foreground);
+
+  --nb-muted: oklch(0.942 0.014 85);
+  --nb-muted-foreground: oklch(0.46 0.024 250);
+
+  --nb-accent: oklch(0.93 0.02 85);
+  --nb-accent-foreground: var(--nb-foreground);
+
+  --nb-secondary: oklch(0.92 0.03 240);
+  --nb-secondary-foreground: var(--nb-foreground);
+
+  /* Primary action / brand: saturated ocean blue */
+  --nb-primary: oklch(0.52 0.17 245);
+  --nb-primary-foreground: oklch(0.985 0.006 85);
+  --nb-primary-hover: oklch(0.44 0.17 245);
+
+  /* Borders / focus */
+  --nb-border: oklch(0.88 0.018 85);
+  --nb-border-strong: oklch(0.79 0.022 85);
+  --nb-selected: oklch(0.9 0.03 240);
+  --nb-ring: oklch(0.52 0.17 245 / 0.4);
+
+  /* Status colors — paired (saturated for text/border + muted for bg) */
+  --nb-info: oklch(0.48 0.16 245);
+  --nb-info-foreground: oklch(0.48 0.16 245);
+  --nb-info-muted: oklch(0.95 0.02 245);
+
+  --nb-success: oklch(0.46 0.11 165);
+  --nb-success-foreground: oklch(0.46 0.11 165);
+  --nb-success-muted: oklch(0.95 0.02 165);
+
+  --nb-warning: oklch(0.55 0.13 70);
+  --nb-warning-foreground: oklch(0.5 0.13 70);
+  --nb-warning-muted: oklch(0.96 0.025 75);
+
+  --nb-danger: oklch(0.54 0.19 27);
+  --nb-danger-foreground: oklch(0.54 0.19 27);
+  --nb-danger-muted: oklch(0.95 0.02 27);
+
+  /* Text on saturated solid fills (buttons, badges) */
+  --nb-solid-foreground: oklch(0.985 0.006 85);
+
+  /* Layout */
+  --nb-sidebar-width: 18.75rem;
+  --nb-toc-width: 18rem;
+  --nb-content-max: 43.5rem;
+
+  /* Typography — self-hosted via @fontsource-variable. */
+  --nb-font-sans:
+    "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --nb-font-mono:
+    "Geist Mono Variable", "Geist Mono", ui-monospace, "Cascadia Code",
+    "Source Code Pro", Menlo, Consolas, monospace;
+  --nb-font-display:
+    ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia,
+    Cambria, "Times New Roman", serif;
+  --nb-h1-size: 2.1875rem;
+  --nb-h1-weight: 600;
+  --nb-h1-tracking: -0.025em;
+  --nb-h2-size: 1.3rem;
+  --nb-h2-weight: 650;
+  --nb-h2-tracking: -0.015em;
+  --nb-h3-size: 1.1rem;
+  --nb-h3-weight: 600;
+  --nb-h3-tracking: -0.01em;
+  --nb-h4-weight: 600;
+
+  /* Shadows */
+  --nb-shadow-sm: 0 1px 2px oklch(0.22 0.022 250 / 0.05);
+  --nb-shadow:
+    0 1px 3px oklch(0.22 0.022 250 / 0.07),
+    0 1px 2px oklch(0.22 0.022 250 / 0.04);
+  --nb-shadow-lg:
+    0 4px 12px oklch(0.22 0.022 250 / 0.09),
+    0 2px 4px oklch(0.22 0.022 250 / 0.04);
+
+  /* coatx token bridge: StyleX hashes are stable across coatx 0.1.0-beta.x;
+     mapping them here makes every coatx recipe follow data-theme globally. */
+  --x2p2ljh: var(--nb-accent);
+  --x1bhjii9: var(--nb-accent-foreground);
+  --xcq03d8: var(--nb-background);
+  --x695nnk: var(--nb-border);
+  --xn9u3xi: var(--nb-card);
+  --xyxrkoq: var(--nb-card-foreground);
+  --xzg3wuj: var(--nb-info);
+  --x1a1qsw5: var(--nb-success);
+  --x1r9yjxz: var(--nb-primary);
+  --xf1tcxu: var(--nb-warning);
+  --x68ubi5: var(--nb-danger);
+  --x1bes50g: var(--nb-danger);
+  --x1r4x1vl: var(--nb-solid-foreground);
+  --x163nyim: var(--nb-foreground);
+  --x52m44q: var(--nb-info);
+  --xuwcruz: var(--nb-solid-foreground);
+  --x137j6el: var(--nb-border-strong);
+  --xc05p2b: var(--nb-card);
+  --x16h62zp: var(--nb-muted);
+  --x1uu3awi: var(--nb-muted-foreground);
+  --x8o3ts3: var(--nb-card);
+  --xy8bh3b: var(--nb-card-foreground);
+  --x1c0aequ: var(--nb-primary);
+  --xcy0rau: var(--nb-primary-foreground);
+  --xe3z1z8: var(--nb-primary);
+  --x19afpag: var(--nb-secondary);
+  --xzzemoh: var(--nb-secondary-foreground);
+  --x1tpzn3r: var(--nb-success);
+  --x13a0vml: var(--nb-solid-foreground);
+  --x1n8vcu: var(--nb-warning);
+  --x1l9az9p: oklch(0.18 0.02 250);
+  --xx96n9m: var(--nb-font-mono);
+  --x1cbu0wf: var(--nb-font-sans);
 }
 
-@plugin "daisyui/theme" {
-  name: "dark";
-  default: false;
-  prefersdark: true;
-  color-scheme: "dark";
-  --color-base-100: oklch(0% 0 0);
-  --color-base-200: oklch(27% 0.006 286.033);
-  --color-base-300: oklch(37% 0.013 285.805);
-  --color-base-content: oklch(87.609% 0 0);
-  --color-primary: oklch(58% 0.158 241.966);
-  --color-primary-content: oklch(100% 0 0);
-  --color-secondary: oklch(35% 0 0);
-  --color-secondary-content: oklch(100% 0 0);
-  --color-accent: oklch(51% 0.262 276.966);
-  --color-accent-content: oklch(100% 0 0);
-  --color-neutral: oklch(35% 0 0);
-  --color-neutral-content: oklch(100% 0 0);
-  --color-info: oklch(45.201% 0.313 264.052);
-  --color-info-content: oklch(89.04% 0.062 264.052);
-  --color-success: oklch(51.975% 0.176 142.495);
-  --color-success-content: oklch(90.395% 0.035 142.495);
-  --color-warning: oklch(96.798% 0.211 109.769);
-  --color-warning-content: oklch(19.359% 0.042 109.769);
-  --color-error: oklch(62.795% 0.257 29.233);
-  --color-error-content: oklch(12.559% 0.051 29.233);
-  --radius-selector: 0.5rem;
-  --radius-field: 0.5rem;
-  --radius-box: 0.5rem;
-  --size-selector: 0.25rem;
-  --size-field: 0.25rem;
-  --border: 1px;
-  --depth: 0;
-  --noise: 0;
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --nb-background: oklch(0.17 0.025 250);
+  --nb-foreground: oklch(0.94 0.012 85);
+
+  --nb-card: oklch(0.205 0.026 250);
+  --nb-card-foreground: var(--nb-foreground);
+
+  --nb-muted: oklch(0.23 0.028 250);
+  --nb-muted-foreground: oklch(0.72 0.02 235);
+
+  --nb-accent: oklch(0.27 0.03 250);
+  --nb-accent-foreground: var(--nb-foreground);
+
+  --nb-secondary: oklch(0.27 0.045 245);
+  --nb-secondary-foreground: var(--nb-foreground);
+
+  --nb-primary: oklch(0.68 0.14 235);
+  --nb-primary-foreground: oklch(0.15 0.022 250);
+  --nb-primary-hover: oklch(0.75 0.12 230);
+
+  --nb-border: oklch(0.3 0.03 250);
+  --nb-border-strong: oklch(0.38 0.04 250);
+  --nb-selected: oklch(0.32 0.05 245);
+  --nb-ring: oklch(0.68 0.14 235 / 0.5);
+
+  --nb-info: oklch(0.7 0.13 240);
+  --nb-info-foreground: oklch(0.7 0.13 240);
+  --nb-info-muted: oklch(0.22 0.04 245);
+
+  --nb-success: oklch(0.68 0.11 160);
+  --nb-success-foreground: oklch(0.68 0.11 160);
+  --nb-success-muted: oklch(0.2 0.03 165);
+
+  --nb-warning: oklch(0.78 0.12 80);
+  --nb-warning-foreground: oklch(0.78 0.12 80);
+  --nb-warning-muted: oklch(0.23 0.035 75);
+
+  --nb-danger: oklch(0.68 0.17 25);
+  --nb-danger-foreground: oklch(0.68 0.17 25);
+  --nb-danger-muted: oklch(0.22 0.04 27);
+
+  --nb-solid-foreground: oklch(0.15 0.022 250);
+
+  --nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.25);
+  --nb-shadow: 0 1px 3px oklch(0 0 0 / 0.35), 0 1px 2px oklch(0 0 0 / 0.25);
+  --nb-shadow-lg: 0 4px 12px oklch(0 0 0 / 0.45), 0 2px 4px oklch(0 0 0 / 0.25);
 }
 
+/* Blume chrome tokens follow the same palette in both modes. */
+:root,
+:root[data-theme="dark"] {
+  --blume-background: var(--nb-background);
+  --blume-foreground: var(--nb-foreground);
+  --blume-muted: var(--nb-muted);
+  --blume-muted-foreground: var(--nb-muted-foreground);
+  --blume-border: var(--nb-border);
+  --blume-accent: var(--nb-primary);
+  --blume-accent-foreground: var(--nb-primary-foreground);
+  --blume-action: var(--nb-primary);
+  --blume-action-foreground: var(--nb-primary-foreground);
+  --blume-code-background: var(--nb-card);
+  --blume-code-highlight: color-mix(
+    in oklch,
+    var(--nb-primary) 12%,
+    transparent
+  );
+  --blume-code-highlight-border: color-mix(
+    in oklch,
+    var(--nb-primary) 55%,
+    transparent
+  );
+  --blume-code-word: color-mix(in oklch, var(--nb-primary) 16%, transparent);
+  --blume-code-word-border: color-mix(
+    in oklch,
+    var(--nb-primary) 50%,
+    transparent
+  );
+  --blume-radius: 0.75rem;
+
+  --blume-font-body: var(--nb-font-sans);
+  --blume-font-display: var(--nb-font-display);
+  --blume-font-mono: var(--nb-font-mono);
+}
+
+/* Tailwind utility tokens for the site's components and MDX demos. */
 @theme inline {
-  --color-primary: var(--blume-accent);
-  --color-primary-foreground: var(--blume-accent-foreground);
-  --color-secondary: var(--blume-muted);
-  --color-secondary-foreground: var(--blume-foreground);
-  --color-destructive: oklch(0.58 0.22 25);
-  --color-input: var(--blume-border);
-  --color-ring: var(--blume-accent);
-  --color-card: var(--blume-background);
-  --color-card-foreground: var(--blume-foreground);
+  --color-base-100: var(--nb-background);
+  --color-base-200: var(--nb-muted);
+  --color-base-300: var(--nb-border);
+  --color-base-content: var(--nb-foreground);
+  --color-primary: var(--nb-primary);
+  --color-primary-foreground: var(--nb-primary-foreground);
+  --color-primary-content: var(--nb-primary-foreground);
+  --color-secondary: var(--nb-secondary);
+  --color-secondary-foreground: var(--nb-secondary-foreground);
+  --color-secondary-content: var(--nb-secondary-foreground);
+  --color-accent: var(--nb-accent);
+  --color-accent-foreground: var(--nb-accent-foreground);
+  --color-accent-content: var(--nb-accent-foreground);
+  --color-neutral: var(--nb-foreground);
+  --color-neutral-content: var(--nb-background);
+  --color-destructive: var(--nb-danger);
+  --color-destructive-foreground: var(--nb-solid-foreground);
+  --color-input: var(--nb-border-strong);
+  --color-ring: var(--nb-primary);
+  --color-card: var(--nb-card);
+  --color-card-foreground: var(--nb-card-foreground);
+  --color-border-strong: var(--nb-border-strong);
+  --color-success: var(--nb-success);
+  --color-success-content: var(--nb-solid-foreground);
+  --color-warning: var(--nb-warning);
+  --color-warning-content: oklch(0.18 0.02 250);
+  --color-error: var(--nb-danger);
+  --color-error-content: var(--nb-solid-foreground);
+  --color-info: var(--nb-info);
+  --color-info-content: var(--nb-solid-foreground);
 }
 
 [component-url],
@@ -104,129 +274,74 @@
   }
 }
 
-:root {
-  color-scheme: light;
-
-  /* Surfaces (paired with foregrounds for contrast) */
-  --nb-background: oklch(0.99 0 0);
-  --nb-foreground: oklch(0.21 0 0);
-
-  --nb-card: oklch(1 0 0);
-  --nb-card-foreground: var(--nb-foreground);
-
-  --nb-muted: oklch(0.967 0 0);
-  --nb-muted-foreground: oklch(0.556 0 0);
-
-  --nb-accent: oklch(0.967 0 0);
-  --nb-accent-foreground: var(--nb-foreground);
-
-  /* Primary action / brand */
-  --nb-primary: oklch(0.145 0 0);
-  --nb-primary-foreground: oklch(0.97 0 0);
-  --nb-primary-hover: oklch(0.371 0 0);
-
-  /* Borders / focus */
-  --nb-border: oklch(0.935 0 0);
-  --nb-border-strong: oklch(0.87 0 0);
-  --nb-selected: oklch(0.89 0 0);
-  --nb-ring: oklch(0.145 0 0 / 0.35);
-
-  /* Status colors — paired (saturated for text/border + muted for bg) */
-  --nb-info: oklch(0.45 0.18 255);
-  --nb-info-foreground: oklch(0.45 0.18 255);
-  --nb-info-muted: oklch(0.965 0.015 255);
-
-  --nb-success: oklch(0.42 0.14 152);
-  --nb-success-foreground: oklch(0.42 0.14 152);
-  --nb-success-muted: oklch(0.965 0.015 152);
-
-  --nb-warning: oklch(0.48 0.15 65);
-  --nb-warning-foreground: oklch(0.48 0.15 65);
-  --nb-warning-muted: oklch(0.97 0.02 70);
-
-  --nb-danger: oklch(0.47 0.18 25);
-  --nb-danger-foreground: oklch(0.47 0.18 25);
-  --nb-danger-muted: oklch(0.965 0.015 25);
-
-  /* Layout */
-  --nb-sidebar-width: 18.75rem;
-  --nb-toc-width: 18rem;
-  --nb-content-max: 43.5rem;
-
-  /* Typography — self-hosted via @fontsource-variable on the landing page. */
-  --nb-font-sans:
-    "Geist Variable", "Geist", system-ui, -apple-system, "Segoe UI", Roboto,
-    sans-serif;
-  --nb-font-mono:
-    "Geist Mono Variable", "Geist Mono", ui-monospace, "Cascadia Code",
-    "Source Code Pro", Menlo, Consolas, monospace;
-  --nb-h1-size: 2.1875rem;
-  --nb-h1-weight: 600;
-  --nb-h1-tracking: -0.025em;
-  --nb-h2-size: 1.3rem;
-  --nb-h2-weight: 650;
-  --nb-h2-tracking: -0.015em;
-  --nb-h3-size: 1.1rem;
-  --nb-h3-weight: 600;
-  --nb-h3-tracking: -0.01em;
-  --nb-h4-weight: 600;
-
-  /* Shadows */
-  --nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.04);
-  --nb-shadow: 0 1px 3px oklch(0 0 0 / 0.06), 0 1px 2px oklch(0 0 0 / 0.04);
-  --nb-shadow-lg: 0 4px 12px oklch(0 0 0 / 0.08), 0 2px 4px oklch(0 0 0 / 0.04);
+html {
+  font-family: var(--nb-font-sans);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --nb-background: oklch(0.085 0 0);
-  --nb-foreground: oklch(0.97 0 0);
-
-  --nb-card: #0f0f0f;
-  --nb-card-foreground: var(--nb-foreground);
-
-  --nb-muted: #060606;
-  --nb-muted-foreground: oklch(0.556 0 0);
-
-  --nb-accent: oklch(0.269 0 0);
-  --nb-accent-foreground: var(--nb-foreground);
-
-  --nb-primary: oklch(0.9 0 0);
-  --nb-primary-foreground: oklch(0.085 0 0);
-  --nb-primary-hover: oklch(0.7 0 0);
-
-  --nb-border: oklch(0.269 0 0);
-  --nb-border-strong: oklch(0.371 0 0);
-  --nb-selected: oklch(0.371 0 0);
-  --nb-ring: oklch(0.9 0 0 / 0.35);
-
-  --nb-info: oklch(0.75 0.12 255);
-  --nb-info-foreground: oklch(0.75 0.12 255);
-  --nb-info-muted: oklch(0.17 0.03 260);
-
-  --nb-success: oklch(0.72 0.12 150);
-  --nb-success-foreground: oklch(0.72 0.12 150);
-  --nb-success-muted: oklch(0.17 0.025 153);
-
-  --nb-warning: oklch(0.78 0.11 80);
-  --nb-warning-foreground: oklch(0.78 0.11 80);
-  --nb-warning-muted: oklch(0.19 0.03 70);
-
-  --nb-danger: oklch(0.72 0.14 25);
-  --nb-danger-foreground: oklch(0.72 0.14 25);
-  --nb-danger-muted: oklch(0.17 0.03 25);
-
-  --nb-shadow-sm: 0 1px 2px oklch(0 0 0 / 0.2);
-  --nb-shadow: 0 1px 3px oklch(0 0 0 / 0.3), 0 1px 2px oklch(0 0 0 / 0.2);
-  --nb-shadow-lg: 0 4px 12px oklch(0 0 0 / 0.4), 0 2px 4px oklch(0 0 0 / 0.2);
+#blume-content h1 {
+  font-family: var(--nb-font-display);
+  letter-spacing: -0.02em;
 }
 
-:root {
-  --blume-font-body: "Geist Variable", system-ui, sans-serif;
-  --blume-font-display: "Geist Variable", system-ui, sans-serif;
-  --blume-font-mono: "Geist Mono Variable", ui-monospace, monospace;
+body {
+  opacity: 1;
+}
 
+@media (prefers-reduced-motion: no-preference) {
+  html:focus-within {
+    scroll-behavior: smooth;
+  }
+}
+
+::selection {
+  background: color-mix(in oklch, var(--nb-primary) 22%, transparent);
+  color: var(--nb-foreground);
+}
+
+/* ---- Focus indicators ---- */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--nb-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* ---- Reduced motion ---- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Scroll lock (used by native <dialog> overlays) ---- */
+[data-scroll-locked] {
+  overflow: hidden;
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--nb-foreground) 20%, transparent);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--nb-muted-foreground);
+}
+
+/* ---- Shiki syntax colors (light/dark via Blume's data-theme) ---- */
+:root {
   --shj-bg: transparent;
   --shj-fg: #112;
   --shj-numbers: #999;

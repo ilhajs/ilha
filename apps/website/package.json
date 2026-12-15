@@ -8,8 +8,14 @@
     "build": "blume build",
     "cleanup": "rimraf .astro .blume dist node_modules",
     "preview": "blume dev",
+    "validate": "blume validate",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "fmt:check": "vp fmt --check",
+    "check": "vp check && blume validate",
     "typecheck": "blume build",
-    "lint:docs": "blume validate"
+    "lint:docs": "blume validate",
+    "prepare": "vp config"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -17,8 +23,10 @@
     "@ilha/astro": "workspace:*",
     "@ilha/model": "workspace:*",
     "@ilha/ui-sdk": "workspace:*",
+    "@stylexjs/stylex": "^0.19.2",
     "astro": "^7.4.13",
     "astro-icon": "^1.2.0",
+    "coatx": "^0.1.0-beta.3",
     "ilha": "workspace:*",
     "rangi": "^2.2.0",
     "shiki": "^4.6.0",
@@ -27,12 +35,11 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "@ui-sdk/core": "0.1.0-beta.23",
+    "@ui-sdk/core": "0.1.0-beta.24",
     "blume": "2.2.7",
-    "daisyui": "^5.8.3",
     "effect": "^4.1.6",
     "tailwindcss": "^4.3.5",
-    "tw-animate-css": "^1.4.0",
-    "vite": "^8.4.0"
+    "ultracite": "8.3.1",
+    "vite-plus": "^1.10.0"
   }
 }

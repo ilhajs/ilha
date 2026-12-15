@@ -19,14 +19,15 @@ Import each widget from its subpath so bundlers keep only the parts you use. Pas
 
 ```tsx twoslash
 import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";
+import { switchRoot, switchThumb } from "coatx/switch";
 
 export const NotificationsToggle = () => (
   <Switch
     aria-label="Notifications"
     defaultChecked
-    class={(state) => (state.checked ? "switch is-on" : "switch")}
+    class={(state) => switchRoot({ checked: state.checked })}
   >
-    <SwitchThumb class="switch-thumb" />
+    <SwitchThumb class={(state) => switchThumb({ checked: state.checked })} />
   </Switch>
 );
 ```

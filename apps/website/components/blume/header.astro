@@ -81,6 +81,9 @@ const tabsNavClass = hasSidebar
 const iconButton =
   "inline-flex size-9 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
 
+const tabLink =
+  "rounded-full px-3 py-1.5 font-mono font-medium text-xs uppercase tracking-[0.08em] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
+
 const X_MARK =
   '<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>';
 
@@ -91,11 +94,17 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
 ---
 
 <header
-  class="sticky top-0 z-40 flex h-16 items-center gap-3 bg-background/90 px-4 backdrop-blur md:px-6"
+  class="border-border bg-background/85 sticky top-0 z-40 border-b backdrop-blur-md"
   data-blume-header
 >
+  <div
+    class:list={[
+      "flex h-16 items-center gap-3",
+      route === "/" ? "home-shell" : "px-4 md:px-6",
+    ]}
+  >
   {
-    showNavToggle && route !== "/" && (
+    showNavToggle && (
       <button
         aria-label={n.toggleNavigation}
         class={`${iconButton} lg:hidden`}
@@ -122,7 +131,7 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
         {navigation.tabs.map((tab) => (
           <a
             aria-current={tab === activeTab ? "page" : undefined}
-            class="rounded-full px-3 py-1.5 font-medium text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:text-foreground"
+            class={tabLink}
             href={withBase(tab.href ?? tab.path)}
           >
             {tab.label}
@@ -160,7 +169,7 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
   }
   <div class="flex items-center gap-2">
     <a
-      class="hidden md:inline-flex items-center rounded-full px-3 py-1.5 font-medium text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground"
+      class={`hidden md:inline-flex ${tabLink}`}
       href={withBase("/blog")}
     >
       Blog
@@ -234,6 +243,7 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
       <span class="hidden dark:inline-flex"><Icon name="moon" size={18} /></span>
     </button>
     {askEnabled && <Ask strings={askStrings} />}
+  </div>
   </div>
 </header>
 <script is:inline set:html={clickScript} />

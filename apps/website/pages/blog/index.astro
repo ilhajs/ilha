@@ -43,22 +43,33 @@ const posts = collection
   x={config.x}
 >
   <div class="flex min-h-[calc(100dvh-4rem)] flex-col">
-    <div class="mx-auto w-full max-w-3xl flex-1 px-4 py-16">
-      <h1 class="text-4xl font-semibold">Blog</h1>
-      <p class="text-muted-foreground mt-2 text-lg">News and updates from the Ilha team.</p>
-      <ul class="mt-10 space-y-8">
+    <div class="mx-auto w-full max-w-3xl flex-1 px-6 py-16 sm:py-20">
+      <p class="text-primary font-mono text-xs font-medium tracking-[0.14em] uppercase">
+        Notes from the shore
+      </p>
+      <h1 class="font-display mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Blog</h1>
+      <p class="text-muted-foreground mt-3 max-w-xl text-lg leading-relaxed">
+        News and updates from the Ilha team.
+      </p>
+      <ul class="border-border divide-border mt-10 divide-y border-y">
         {posts.map((post) => (
-          <li>
-            <a class="text-xl font-medium underline-offset-4 hover:underline" href={post.href}>
+          <li class="group py-6 first:pt-0 last:pb-0">
+            <p class="text-muted-foreground font-mono text-xs tracking-[0.08em] uppercase">
+              {new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(post.date))}
+            </p>
+            <a
+              class="group-hover:text-primary mt-2 block text-xl font-medium underline-offset-4 transition-colors hover:underline"
+              href={post.href}
+            >
               {post.title}
             </a>
-            <p class="text-muted-foreground mt-1">{post.description}</p>
+            <p class="text-muted-foreground mt-1 leading-relaxed">{post.description}</p>
           </li>
         ))}
       </ul>
     </div>
     <footer
-      class="border-border border-t py-8 text-center text-sm text-muted-foreground"
+      class="border-border text-muted-foreground mt-auto border-t py-8 text-center text-sm"
     >
       © {new Date().getFullYear()} {config.title}
     </footer>

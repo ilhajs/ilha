@@ -12,6 +12,8 @@
  * - `click`: show a centered CTA until the user clicks "Run playground"
  *   (always loads `mode=preview` — no editor pane)
  */
+import { button } from "coatx/button";
+
 import { playgroundUrl } from "@/lib/playground";
 
 interface Props {
@@ -40,6 +42,7 @@ if (size === "sm") {
 }
 
 // Click-to-load always uses preview mode (code lives outside the frame).
+const runButton = button();
 const previewOnly = activate === "click";
 const eager = activate === "eager";
 let initialSrc: string | undefined;
@@ -75,7 +78,7 @@ if (eager && !mobilePreview) {
         </p>
         <button
           type="button"
-          class="bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-ring inline-flex cursor-pointer items-center justify-center rounded-lg px-4 py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+          class={runButton}
           data-ilha-preview-run
         >
           Run playground
