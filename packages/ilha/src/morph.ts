@@ -61,7 +61,7 @@ const deepActiveElement = (): Element | null => {
   return active;
 };
 
-const snapshotFocus = (): FocusSnapshot | undefined => {
+export const snapshotFocus = (): FocusSnapshot | undefined => {
   if (globalThis.document === undefined) {
     return undefined;
   }
@@ -109,7 +109,7 @@ const snapshotFocus = (): FocusSnapshot | undefined => {
   return snap;
 };
 
-const restoreFocus = (snap: FocusSnapshot | undefined): void => {
+export const restoreFocus = (snap: FocusSnapshot | undefined): void => {
   if (!snap?.active.isConnected) {
     return;
   }
@@ -163,6 +163,8 @@ const standIns = new WeakMap<Node, Element>();
 /** Live nodes with an outstanding stand-in: the morph must not consume them. */
 const claimed = new WeakSet<Node>();
 
+let activeStandIns = 0;
+
 /** Placeholder for a connected live node inside a scratch render tree. */
 export const standInFor = (live: Element): Element => {
   const el = document.createElementNS(live.namespaceURI, live.localName);
@@ -178,6 +180,7 @@ export const standInFor = (live: Element): Element => {
   el.setAttribute(STAND_IN_ATTR, "");
   standIns.set(el, live);
   claimed.add(live);
+  activeStandIns += 1;
 
   return el;
 };
@@ -189,7 +192,9 @@ const liveOf = (node: Node): Node => {
     return node;
   }
 
+  standIns.delete(node);
   claimed.delete(live);
+  activeStandIns -= 1;
 
   return live;
 };
@@ -198,7 +203,11 @@ const liveOf = (node: Node): Node => {
  * Insert `node` before `ref`. Connected nodes move with `moveBefore` where the
  * browser has it, so they keep focus, iframe, dialog, and element state.
  */
-const place = (parent: ParentNode, node: Node, ref: Node | null): void => {
+export const place = (
+  parent: ParentNode,
+  node: Node,
+  ref: Node | null
+): void => {
   if (
     node === ref ||
     (node.parentNode === parent && node.nextSibling === ref)
@@ -227,7 +236,11 @@ const place = (parent: ParentNode, node: Node, ref: Node | null): void => {
 
 /** Swap stand-ins nested in `node` (now in the document) for live nodes. */
 const resolveNested = (node: Node): void => {
-  if (!(node instanceof Element) || !node.firstElementChild) {
+  if (
+    activeStandIns === 0 ||
+    !(node instanceof Element) ||
+    !node.firstElementChild
+  ) {
     return;
   }
 
@@ -259,7 +272,7 @@ const insertRendered = (
 };
 
 /** Positions of the longest run of increasing old indexes: those never move. */
-const stableSet = (olds: (number | undefined)[]): Set<number> => {
+export const stableSet = (olds: (number | undefined)[]): Set<number> => {
   const tails: number[] = [];
   const prev: number[] = [];
 
@@ -539,99 +552,206 @@ const morphChild = (
   }
 };
 
-interface KeyedIndex {
-  /** First live child per key. */
-  from: Map<string, Element>;
-  /** Keys the new render uses. */
-  to: Set<string | null>;
+interface KeyedMatches {
+  matchedFrom: (ChildNode | undefined)[];
+  usedFrom: Set<ChildNode>;
 }
 
-const keyedIndex = (
-  fromParent: Element,
-  toParent: Element
-): KeyedIndex | undefined => {
-  const from = new Map<string, Element>();
+interface MorphedPair {
+  node: ChildNode;
+  oldIdx: number | undefined;
+}
 
-  for (const child of fromParent.children) {
-    const k = morphKeyOf(child);
+const matchKeyedNodes = (
+  fromNodes: ChildNode[],
+  fromIndex: Map<Node, number>,
+  toNodes: ChildNode[],
+  fromByKey: Map<string, Element>
+): KeyedMatches => {
+  const matchedFrom: (ChildNode | undefined)[] = [];
+  const usedFrom = new Set<ChildNode>();
 
-    if (k !== null && !from.has(k)) {
-      from.set(k, child);
+  for (let i = 0; i < toNodes.length; i += 1) {
+    const to = toNodes[i];
+
+    if (standIns.has(to)) {
+      // SAFETY: stand-in live targets are always ChildNodes (Elements).
+      const live = liveOf(to) as ChildNode;
+
+      if (fromIndex.has(live)) {
+        matchedFrom[i] = live;
+        usedFrom.add(live);
+      } else {
+        toNodes[i] = live;
+      }
+
+      continue;
+    }
+
+    const toKey = to instanceof Element ? morphKeyOf(to) : null;
+
+    if (toKey !== null) {
+      const hit = fromByKey.get(toKey);
+
+      if (hit && !usedFrom.has(hit)) {
+        fromByKey.delete(toKey);
+        matchedFrom[i] = hit;
+        usedFrom.add(hit);
+      }
     }
   }
 
-  if (from.size === 0) {
-    return undefined;
+  let unkeyedCursor = 0;
+
+  for (let i = 0; i < toNodes.length; i += 1) {
+    if (matchedFrom[i] !== undefined) {
+      continue;
+    }
+
+    const to = toNodes[i];
+
+    if (to instanceof Element && morphKeyOf(to) !== null) {
+      continue;
+    }
+
+    while (unkeyedCursor < fromNodes.length) {
+      const cand = fromNodes[unkeyedCursor];
+      unkeyedCursor += 1;
+
+      if (
+        !usedFrom.has(cand) &&
+        !claimed.has(cand) &&
+        !(cand instanceof Element && morphKeyOf(cand) !== null)
+      ) {
+        matchedFrom[i] = cand;
+        usedFrom.add(cand);
+        break;
+      }
+    }
   }
 
-  const to = new Set(Array.from(toParent.children, morphKeyOf));
-  to.delete(null);
-
-  return { from, to };
+  return { matchedFrom, usedFrom };
 };
 
-/** A keyed live node the new render drops and no stand-in still needs. */
-const isStale = (node: ChildNode, index: KeyedIndex): boolean => {
-  const key =
-    node instanceof Element && !claimed.has(node) ? morphKeyOf(node) : null;
-
-  return key !== null && !index.to.has(key);
-};
-
-/**
- * Bring the live node keyed like `to` into position `from`. Returns the node
- * to morph against, or `null` once `to` was inserted ahead of a keyed live
- * node that belongs further down.
- */
-const alignKeyed = (
-  parent: Element,
-  start: ChildNode | undefined,
+const morphMatchedPair = (
+  from: ChildNode | undefined,
   to: ChildNode,
-  index: KeyedIndex
-): ChildNode | undefined | null => {
-  let from = start;
-  const toKey = to instanceof Element ? morphKeyOf(to) : null;
-  const match = toKey === null ? undefined : index.from.get(toKey);
+  fromIndex: Map<Node, number>
+): MorphedPair => {
+  if (from === undefined) {
+    return { node: to, oldIdx: undefined };
+  }
 
-  if (toKey !== null && match) {
-    index.from.delete(toKey);
+  if (from === to) {
+    return { node: from, oldIdx: fromIndex.get(from) };
+  }
 
-    // Removed rows ahead of the match leave instead of the match moving
-    // back past them: dropping the head of a list moves nothing.
-    while (from && from !== match && isStale(from, index)) {
-      const next: ChildNode | null = from.nextSibling;
-      from.remove();
-      from = next ?? undefined;
-    }
+  if (from.nodeType !== to.nodeType) {
+    replaceRendered(from, to);
 
-    if (match !== from) {
-      place(parent, match, from ?? null);
-      from = match;
+    return { node: to, oldIdx: undefined };
+  }
+
+  if (from instanceof Element) {
+    const prevParent = from.parentNode;
+    // SAFETY: nodeType matched, so `to` is an Element too.
+    morphElementPair(from, to as Element);
+
+    return from.parentNode === prevParent
+      ? { node: from, oldIdx: fromIndex.get(from) }
+      : { node: to, oldIdx: undefined };
+  }
+
+  if (from.nodeValue !== to.nodeValue) {
+    from.nodeValue = to.nodeValue;
+  }
+
+  return { node: from, oldIdx: fromIndex.get(from) };
+};
+
+const morphKeyedChildren = (
+  fromParent: Element,
+  toNodes: ChildNode[],
+  fromByKey: Map<string, Element>
+): void => {
+  const fromNodes = [...fromParent.childNodes];
+  const fromIndex = new Map<Node, number>();
+
+  for (const [i, node] of fromNodes.entries()) {
+    fromIndex.set(node, i);
+  }
+
+  const { matchedFrom, usedFrom } = matchKeyedNodes(
+    fromNodes,
+    fromIndex,
+    toNodes,
+    fromByKey
+  );
+
+  // Remove stale `from` nodes first (disjoint keyed replace drops all old nodes).
+  if (usedFrom.size === 0 && fromNodes.length > 1) {
+    fromParent.textContent = "";
+  } else {
+    for (const node of fromNodes) {
+      if (!usedFrom.has(node) && !claimed.has(node)) {
+        node.remove();
+      }
     }
   }
 
-  const fromKey = from instanceof Element ? morphKeyOf(from) : null;
+  // Morph matched pairs in place before positioning with minimal LIS moves.
+  const olds: (number | undefined)[] = [];
+  const finalNodes: ChildNode[] = [];
 
-  if (from && fromKey !== null && fromKey !== toKey && index.to.has(fromKey)) {
-    insertRendered(parent, to, from);
+  for (let i = 0; i < toNodes.length; i += 1) {
+    const { node, oldIdx } = morphMatchedPair(
+      matchedFrom[i],
+      toNodes[i],
+      fromIndex
+    );
 
-    return null;
+    finalNodes.push(node);
+    olds.push(oldIdx);
   }
 
-  return from;
+  const stable = stableSet(olds);
+  let next: Node | null = null;
+
+  for (let i = finalNodes.length - 1; i >= 0; i -= 1) {
+    const node = finalNodes[i];
+
+    if (!stable.has(i)) {
+      if (olds[i] === undefined) {
+        insertRendered(fromParent, node, next);
+      } else {
+        place(fromParent, node, next);
+      }
+    }
+
+    next = node;
+  }
 };
 
 tree.morphChildren = (fromParent, toParent) => {
   const toNodes = [...toParent.childNodes];
-  const index = keyedIndex(fromParent, toParent);
+  const fromByKey = new Map<string, Element>();
 
-  for (const [i, to] of toNodes.entries()) {
-    const at = fromParent.childNodes[i];
-    const from = index ? alignKeyed(fromParent, at, to, index) : at;
+  for (const child of fromParent.children) {
+    const k = morphKeyOf(child);
 
-    if (from !== null) {
-      morphChild(fromParent, from, to);
+    if (k !== null && !fromByKey.has(k)) {
+      fromByKey.set(k, child);
     }
+  }
+
+  if (fromByKey.size > 0) {
+    morphKeyedChildren(fromParent, toNodes, fromByKey);
+
+    return;
+  }
+
+  for (let i = 0; i < toNodes.length; i += 1) {
+    morphChild(fromParent, fromParent.childNodes[i], toNodes[i]);
   }
 
   while (fromParent.childNodes.length > toNodes.length) {

@@ -151,13 +151,25 @@ export const withTrackGetRun = <A>(
   };
 
   const restore = (): void => {
-    if (fiber.trackRestore !== restore) {
-      return;
+    if (fiber.trackRestore === restore) {
+      // The newest render for this fiber settled (or the fiber closed): drop
+      // every frame it left behind, including superseded async renders.
+      for (let i = frames.length - 1; i >= 0; i -= 1) {
+        if (frames[i]?.fiber === fiber) {
+          frames.splice(i, 1);
+        }
+      }
+
+      fiber.trackRestore = undefined;
+    } else {
+      const index = frames.lastIndexOf(frame);
+
+      if (index !== -1) {
+        frames.splice(index, 1);
+      }
     }
 
-    frames.splice(frames.lastIndexOf(frame), 1);
     tracking = frames.length > 0;
-    fiber.trackRestore = undefined;
   };
 
   frames.push(frame);
@@ -179,18 +191,13 @@ export const withTrackGetRun = <A>(
 
     if (result instanceof Promise) {
       // Reads in post-await continuations still land in `deps`: the frame
-      // stays open until the render settles.
+      // stays open until the render settles. Callers decide what stale or
+      // closed fibers should do (and still release their pending work).
       const settle = async (): Promise<void> => {
         try {
-          const value = await result;
-
-          if (!fiber.closed) {
-            done(value);
-          }
+          done(await result);
         } catch (error) {
-          if (!fiber.closed) {
-            failed(error);
-          }
+          failed(error);
         }
       };
 
@@ -205,28 +212,68 @@ export const withTrackGetRun = <A>(
   }
 };
 
+const sameDepSet = (
+  prev: Set<Atom.Atom<unknown>> | undefined,
+  next: Set<Atom.Atom<unknown>>
+): boolean => {
+  if (!prev || prev.size !== next.size) {
+    return false;
+  }
+
+  for (const dep of next) {
+    if (!prev.has(dep)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
 /** Rerun `run` once per microtask when any of `deps` changes. */
-export const subscribeRenderDeps = (
+export const updateRenderDeps = (
   fiber: FiberLocal,
   deps: Set<Atom.Atom<unknown>>,
   run: () => void
-): (() => void) => {
+): void => {
+  fiber.renderCallback = run;
+
+  if (fiber.renderSub && sameDepSet(fiber.renderDeps, deps)) {
+    return;
+  }
+
+  fiber.renderSub?.();
+  fiber.renderSub = undefined;
+  fiber.renderDeps = deps;
+
+  if (deps.size === 0) {
+    return;
+  }
+
   let scheduled = false;
+  let scheduledGen: number | undefined;
 
   const schedule = (): void => {
-    if (scheduled) {
+    const gen = fiber.renderGen;
+
+    // Queue one callback per render generation. A parent rerender between a
+    // change and its microtask bumps renderGen; a later change must queue its
+    // own microtask instead of being swallowed by the stale one.
+    if (scheduled && scheduledGen === gen) {
       return;
     }
 
     scheduled = true;
-    const seen = fiber.renderGen;
+    scheduledGen = gen;
     fiber.runtime.later(() => {
-      scheduled = false;
+      if (scheduled && scheduledGen === gen) {
+        scheduled = false;
+        scheduledGen = undefined;
+      }
 
       // A render that started after the change already read the new value,
       // for example the parent rerunning this component with new props.
-      if (fiber.renderGen === seen) {
-        run();
+      if (fiber.renderGen === gen) {
+        fiber.renderCallback?.();
       }
     });
   };
@@ -235,7 +282,7 @@ export const subscribeRenderDeps = (
     fiber.registry.subscribe(dep, schedule)
   );
 
-  return () => {
+  fiber.renderSub = () => {
     for (const unsub of unsubs) {
       unsub();
     }
@@ -301,6 +348,15 @@ const useSlot = <A>(
   const i = fiber.primitiveI ?? 0;
   fiber.primitiveI = i + 1;
   fiber.primitives ??= [];
+  fiber.primitiveHandles ??= [];
+  // SAFETY: slots are per-fiber and ordered, so the stored atom and handle
+  // were created by the same primitive call site with the same A.
+  const cached = fiber.primitiveHandles[i] as AtomHandle<A> | undefined;
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
   // SAFETY: slots are per-fiber and ordered, so the stored atom was created
   // by the same primitive call site with the same A.
   let a = fiber.primitives[i] as Atom.Atom<A> | undefined;
@@ -336,7 +392,10 @@ const useSlot = <A>(
     }
   }
 
-  return wrapHandle(a, fiber);
+  const handle = wrapHandle(a, fiber);
+  fiber.primitiveHandles[i] = handle;
+
+  return handle;
 };
 
 /**

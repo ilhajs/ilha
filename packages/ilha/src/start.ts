@@ -1,6 +1,6 @@
 import {
   beginPrimitiveFrame,
-  subscribeRenderDeps,
+  updateRenderDeps,
   withTrackGetRun,
 } from "./atom.ts";
 import { interpret } from "./interpret.ts";
@@ -18,6 +18,7 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
     }
 
     fiber.renderGen = (fiber.renderGen ?? 0) + 1;
+    const gen = fiber.renderGen;
     fiber.runtime.begin();
     beginPrimitiveFrame(fiber);
     withTrackGetRun(
@@ -25,22 +26,30 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
       fn,
       ({ value, deps }) => {
         try {
-          fiber.renderSub?.();
-          fiber.renderSub = undefined;
-          // SAFETY: generators expose next/throw; interpret drives them.
-          const gen = value as Generator<Yielded, View | undefined, View>;
+          // A newer render (for example updated props) or disposal superseded
+          // this async render before it settled.
+          if (fiber.closed || fiber.renderGen !== gen) {
+            return;
+          }
 
-          if (isFunction(gen?.next) && isFunction(gen?.throw)) {
-            interpret(() => gen, fiber);
+          // SAFETY: generators expose next/throw; interpret drives them.
+          const result = value as Generator<Yielded, View | undefined, View>;
+
+          if (isFunction(result?.next) && isFunction(result?.throw)) {
+            fiber.renderSub?.();
+            fiber.renderSub = undefined;
+            fiber.renderDeps = undefined;
+            fiber.renderCallback = undefined;
+            interpret(() => result, fiber);
 
             return;
           }
 
           if (!fiber.runtime.ssr) {
-            fiber.renderSub = subscribeRenderDeps(fiber, deps, render);
+            updateRenderDeps(fiber, deps, render);
           }
 
-          if (value !== undefined && !fiber.closed) {
+          if (value !== undefined) {
             withFiber(fiber, () => fiber.paint(value));
           }
         } catch (error) {
@@ -50,8 +59,13 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
         }
       },
       (failure) => {
-        withFiber(fiber, () => fiber.fail(failure));
-        fiber.runtime.end();
+        try {
+          if (!fiber.closed && fiber.renderGen === gen) {
+            withFiber(fiber, () => fiber.fail(failure));
+          }
+        } finally {
+          fiber.runtime.end();
+        }
       }
     );
   };

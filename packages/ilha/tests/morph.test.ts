@@ -150,3 +150,26 @@ test("morph applies an explicit open from the render", () => {
   morphInner(from, to);
   expect(from.querySelector("details")?.hasAttribute("open")).toBe(true);
 });
+
+test("keyed morph with disjoint keys replaces DOM nodes instead of patching in place", () => {
+  const from = document.createElement("tbody");
+  const r1 = document.createElement("tr");
+  r1.dataset.ilhaKey = "1";
+  const r2 = document.createElement("tr");
+  r2.dataset.ilhaKey = "2";
+  from.append(r1, r2);
+
+  const to = document.createElement("tbody");
+  const r3 = document.createElement("tr");
+  r3.dataset.ilhaKey = "3";
+  const r4 = document.createElement("tr");
+  r4.dataset.ilhaKey = "4";
+  to.append(r3, r4);
+
+  morphInner(from, to);
+  expect(from.children.length).toBe(2);
+  expect(from.children[0]).toBe(r3);
+  expect(from.children[1]).toBe(r4);
+  expect(from.children[0]).not.toBe(r1);
+  expect(from.children[1]).not.toBe(r2);
+});

@@ -36,6 +36,8 @@ export interface FiberLocal {
   inFlight: boolean;
   closed: boolean;
   hydrate?: boolean;
+  wasHydrated?: boolean;
+  mounted?: unknown[];
   keyedHoles?: Map<string, FiberLocal>;
   /** Counts this fiber's paints. */
   gen?: number;
@@ -43,6 +45,7 @@ export interface FiberLocal {
   seen?: number;
   primitiveI?: number;
   primitives?: Atom.Atom<unknown>[];
+  primitiveHandles?: unknown[];
   /** Releases for the state atoms this fiber keeps in the registry. */
   primitiveHolds?: (() => void)[];
   watchI?: number;
@@ -50,7 +53,9 @@ export interface FiberLocal {
   componentFrame?: ComponentFrame;
   componentType?: unknown;
   renderSub?: () => void;
-  /** Counts the renders this fiber started; see `subscribeRenderDeps`. */
+  renderDeps?: Set<Atom.Atom<unknown>>;
+  renderCallback?: () => void;
+  /** Counts the renders this fiber started; see `updateRenderDeps`. */
   renderGen?: number;
   trackRestore?: () => void;
   propsBox?: { current: PropBag };
@@ -100,6 +105,8 @@ export const withFiber = <A>(fiber: FiberLocal, fn: () => A): A => {
 export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.renderSub?.();
   fiber.renderSub = undefined;
+  fiber.renderDeps = undefined;
+  fiber.renderCallback = undefined;
 
   for (const slot of fiber.watchSlots ?? []) {
     slot?.dispose();
@@ -116,9 +123,11 @@ export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.watchSlots = [];
   fiber.watchI = 0;
   fiber.primitives = undefined;
+  fiber.primitiveHandles = undefined;
   fiber.primitiveI = 0;
   fiber.primitiveHolds = undefined;
   fiber.keyedHoles = undefined;
+  fiber.mounted = undefined;
   fiber.holes = [];
 };
 

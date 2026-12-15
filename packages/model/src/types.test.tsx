@@ -5,6 +5,7 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { render } from "ilha/test";
 
 import { Command, defineComponent } from "./index";
+import type { Helper } from "./index";
 import { Story } from "./test";
 
 // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
@@ -132,6 +133,84 @@ const WithLayer = defineComponent({
 
 void WithLayer;
 
+const LazyTyped = defineComponent({
+  message: Msg,
+  model: Schema.Struct({ count: Schema.Number }),
+  name: "LazyTyped",
+  props: Schema.Struct({ label: Schema.String }),
+}).make({
+  init: () => ({ count: 0 }),
+  update: {
+    Add: ($, { amount }) => $.evolve({ count: (c) => c + amount }),
+    Reset: ($) => $.set({ count: 0 }),
+  },
+  view: (h, model) => {
+    const zero = h.lazy((lh) => <span>{lh.props.label}</span>);
+
+    const one = h.lazy(
+      (lh, n: number) => (
+        <span>
+          {lh.props.label}
+          {n}
+        </span>
+      ),
+      1
+    );
+
+    const two = h.lazy(
+      (lh, x: string, on: boolean) => (
+        <span>
+          {lh.props.label}
+          {x}
+          {on ? "!" : ""}
+        </span>
+      ),
+      "x",
+      true
+    );
+
+    const three = h.lazy(
+      (lh, a: string, b: number, c: boolean) => (
+        <span>
+          {lh.props.label}
+          {a}
+          {b}
+          {c ? "!" : ""}
+        </span>
+      ),
+      "a",
+      1,
+      true
+    );
+
+    // @ts-expect-error -- lazy arguments must match the builder parameters
+    void h.lazy((_lh, n: number) => <span>{n}</span>, "bad");
+    // @ts-expect-error -- lazy requires every builder argument
+    void h.lazy((_lh, n: number) => <span>{n}</span>);
+    // @ts-expect-error -- lazy builders must return a view
+    void h.lazy((_lh, n: number) => ({ invalid: n }), 1);
+    // @ts-expect-error -- h.props carries the props schema type
+    void h.props.missing;
+
+    return (
+      <div>
+        {zero}
+        {one}
+        {two}
+        {three}
+        <output>{model.count}</output>
+      </div>
+    );
+  },
+});
+
+void LazyTyped;
+
+const LazyHelper: Helper<{ readonly label: string }, Msg> | undefined =
+  undefined;
+
+void LazyHelper;
+
 describe("types", () => {
   it("renders a typed app and requires props", async () => {
     const ui = render(() => <Counter props={{ label: "x" }} />);
@@ -149,5 +228,9 @@ describe("types", () => {
     const bare = Story.make(Bare);
     expect(bare.model).toEqual({ count: 0 });
     ui.unmount();
+    const lazyUi = render(() => <LazyTyped props={{ label: "lazy" }} />);
+    await lazyUi.settled();
+    expect(lazyUi.text()).toContain("lazy");
+    lazyUi.unmount();
   });
 });

@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import * as Effect from "effect/Effect";
 
-import { atom, mount } from "../src/index.ts";
+import { atom, h, mount } from "../src/index.ts";
 
 test("event Effect is interrupted on unmount", async () => {
   let ran = false;
@@ -123,5 +123,248 @@ test("ontoggle binds on details", () => {
 
   details.dispatchEvent(new Event("toggle"));
   expect(seen).toEqual(["toggle"]);
+  el.remove();
+});
+
+test("native currentTarget and stopPropagation match DOM delivery", () => {
+  const seen: string[] = [];
+
+  const App = () =>
+    h(
+      "div",
+      {
+        id: "parent",
+        onclick: (event) => {
+          seen.push(`parent:${event.currentTarget.id}`);
+        },
+      },
+      h(
+        "button",
+        {
+          id: "child",
+          onclick: (event) => {
+            seen.push(`child:${event.currentTarget.id}`);
+            event.stopPropagation();
+          },
+          type: "button",
+        },
+        "go"
+      )
+    );
+
+  const el = document.createElement("div");
+  document.body.append(el);
+  mount(el, App);
+  const button = el.querySelector("button");
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new TypeError("button missing");
+  }
+
+  button.click();
+  expect(seen).toEqual(["child:child"]);
+  el.remove();
+});
+
+test("removing the target during dispatch still reaches ancestors", () => {
+  const seen: string[] = [];
+
+  const App = () =>
+    h(
+      "div",
+      {
+        id: "grand",
+        onclick: (event) => {
+          seen.push(`grand:${event.currentTarget.id}`);
+        },
+      },
+      h(
+        "div",
+        {
+          id: "parent",
+          onclick: (event) => {
+            seen.push(`parent:${event.currentTarget.id}`);
+          },
+        },
+        h(
+          "button",
+          {
+            id: "child",
+            onclick: (event) => {
+              seen.push(`child:${event.currentTarget.id}`);
+              event.currentTarget.remove();
+            },
+            type: "button",
+          },
+          "go"
+        )
+      )
+    );
+
+  const el = document.createElement("div");
+  document.body.append(el);
+  mount(el, App);
+  const button = el.querySelector("button");
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new TypeError("button missing");
+  }
+
+  button.click();
+  expect(seen).toEqual(["child:child", "parent:parent", "grand:grand"]);
+  expect(button.isConnected).toBe(false);
+  el.remove();
+});
+
+test("non-click handlers replace and clear on rerender", async () => {
+  const seen: string[] = [];
+  let setMode: ((mode: number) => void) | undefined;
+  let settleIdle: (() => void) | undefined;
+
+  const waitIdle = (): Promise<void> => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    settleIdle = () => {
+      resolve(undefined);
+    };
+
+    return promise;
+  };
+
+  const onIdle = (): void => {
+    settleIdle?.();
+    settleIdle = undefined;
+  };
+
+  const App = () => {
+    const mode = atom(0);
+    setMode = (next) => mode.set(next);
+    const current = mode();
+
+    if (current === 0) {
+      return h("input", {
+        id: "field",
+        oninput: (event) => {
+          seen.push(`input:${event.currentTarget.id}`);
+        },
+      });
+    }
+
+    if (current === 1) {
+      return h("input", {
+        id: "field",
+        onchange: (event) => {
+          seen.push(`change:${event.currentTarget.id}`);
+        },
+      });
+    }
+
+    return h("input", { id: "field" });
+  };
+
+  const el = document.createElement("div");
+  document.body.append(el);
+  const firstIdle = waitIdle();
+  const unmount = mount(el, App, { onIdle });
+  await firstIdle;
+
+  const findInput = (): HTMLInputElement => {
+    const input = el.querySelector("input");
+
+    if (!(input instanceof HTMLInputElement)) {
+      throw new TypeError("input missing");
+    }
+
+    return input;
+  };
+
+  findInput().dispatchEvent(new Event("input"));
+  expect(seen).toEqual(["input:field"]);
+
+  const secondIdle = waitIdle();
+  setMode?.(1);
+  await secondIdle;
+  findInput().dispatchEvent(new Event("input"));
+  findInput().dispatchEvent(new Event("change"));
+  expect(seen).toEqual(["input:field", "change:field"]);
+
+  const thirdIdle = waitIdle();
+  setMode?.(2);
+  await thirdIdle;
+  findInput().dispatchEvent(new Event("change"));
+  expect(seen).toEqual(["input:field", "change:field"]);
+  unmount();
+  el.remove();
+});
+
+test("nested mounts keep their own handlers and cleanup", () => {
+  const seen: string[] = [];
+  const outer = document.createElement("div");
+  document.body.append(outer);
+
+  mount(outer, () =>
+    h(
+      "section",
+      {
+        id: "outer",
+        onclick: (event) => {
+          seen.push(`outer:${event.currentTarget.id}`);
+        },
+      },
+      h("div", { id: "inner-host" })
+    )
+  );
+  const innerHost = outer.querySelector("#inner-host");
+
+  if (!(innerHost instanceof HTMLElement)) {
+    throw new TypeError("nested host missing");
+  }
+
+  const unmountInner = mount(innerHost, () =>
+    h(
+      "button",
+      {
+        id: "inner",
+        onclick: (event) => {
+          seen.push(`inner:${event.currentTarget.id}`);
+        },
+        type: "button",
+      },
+      "inner"
+    )
+  );
+
+  const button = innerHost.querySelector("button");
+
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new TypeError("inner button missing");
+  }
+
+  button.click();
+  expect(seen).toEqual(["inner:inner", "outer:outer"]);
+
+  unmountInner();
+  button.click();
+  expect(seen).toEqual(["inner:inner", "outer:outer"]);
+  outer.remove();
+});
+
+test("string event handlers are never stored or bound", () => {
+  const el = document.createElement("div");
+  document.body.append(el);
+  // @ts-expect-error onClick is not a known button prop; the runtime must ignore it.
+  const button = h("button", { id: "b", onClick: "alert(1)" }, "x");
+
+  mount(el, () => button);
+  const painted = el.querySelector("button");
+
+  if (!(painted instanceof HTMLButtonElement)) {
+    throw new TypeError("button missing");
+  }
+
+  expect(painted.getAttribute("onClick")).toBeNull();
+  expect(painted.getAttribute("onclick")).toBeNull();
+  expect("__ilhaClick" in painted).toBe(false);
+  expect("__ilhaClickBound" in painted).toBe(false);
+  painted.click();
   el.remove();
 });

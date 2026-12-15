@@ -1,0 +1,325 @@
+// @jsxImportSource ../src
+import { expect, test } from "bun:test";
+import { setImmediate as nextTask } from "node:timers/promises";
+
+import * as Atom from "effect/reactivity/Atom";
+
+import { updateRenderDeps } from "../src/atom.ts";
+import { ErrorBoundary, atom, h, mount } from "../src/index.ts";
+import { closeFiber, makeFiber, makeRuntime } from "../src/runtime.ts";
+
+const shell = (): HTMLElement => {
+  const el = document.createElement("div");
+  document.body.append(el);
+
+  return el;
+};
+
+const until = async (predicate: () => boolean): Promise<void> => {
+  // All pending work in these synchronous updates and explicitly settled
+  // promises drains before the next task.
+  await nextTask();
+  expect(predicate()).toBe(true);
+};
+
+test("branch changes subscribe to the new atoms and drop the old ones", async () => {
+  let renders = 0;
+  let setMode: ((mode: number) => void) | undefined;
+  let setA: ((value: string) => void) | undefined;
+  let setB: ((value: string) => void) | undefined;
+
+  const App = () => {
+    renders += 1;
+    const mode = atom(0);
+    const a = atom("a");
+    const b = atom("b");
+    setMode = (next) => mode.set(next);
+    setA = (value) => a.set(value);
+    setB = (value) => b.set(value);
+    let current = "none";
+
+    if (mode() === 0) {
+      current = a();
+    } else if (mode() === 1) {
+      current = b();
+    }
+
+    return (
+      <p class="branch">
+        {mode()}:{current}
+      </p>
+    );
+  };
+
+  const el = shell();
+  const unmount = mount(el, App);
+  await until(() => el.textContent === "0:a");
+  const initial = renders;
+
+  setMode?.(1);
+  await until(() => el.textContent === "1:b");
+  expect(renders).toBe(initial + 1);
+
+  setA?.("a2");
+  await nextTask();
+  expect(el.textContent).toBe("1:b");
+  expect(renders).toBe(initial + 1);
+
+  setB?.("b2");
+  await until(() => el.textContent === "1:b2");
+  expect(renders).toBe(initial + 2);
+
+  setMode?.(2);
+  await until(() => el.textContent === "2:none");
+  expect(renders).toBe(initial + 3);
+
+  setA?.("a3");
+  setB?.("b3");
+  await nextTask();
+  expect(renders).toBe(initial + 3);
+
+  unmount();
+  el.remove();
+});
+
+test("a branch that stops reading any atom drops its render subscription", async () => {
+  let childRenders = 0;
+  let setShow: ((show: boolean) => void) | undefined;
+  let setN: ((value: number) => void) | undefined;
+
+  const Child = ({ show }: { show?: unknown }) => {
+    childRenders += 1;
+    const n = atom(0);
+    setN = (value) => n.set(value);
+
+    return <p class="opt">{show ? n() : "hidden"}</p>;
+  };
+
+  const App = () => {
+    const show = atom(true);
+    setShow = (value) => show.set(value);
+
+    return <Child show={show()} />;
+  };
+
+  const el = shell();
+  const unmount = mount(el, App);
+  await until(() => el.textContent === "0");
+  const mountedRenders = childRenders;
+
+  setShow?.(false);
+  await until(() => el.textContent === "hidden");
+  const hiddenRenders = childRenders;
+
+  setN?.(1);
+  await nextTask();
+  expect(el.textContent).toBe("hidden");
+  expect(childRenders).toBe(hiddenRenders);
+
+  setShow?.(true);
+  await until(() => el.textContent === "1");
+  expect(childRenders).toBe(hiddenRenders + 1);
+  expect(mountedRenders).toBe(1);
+
+  unmount();
+  el.remove();
+});
+
+test("a dependency change after a newer render still queues its own rerender", async () => {
+  const runtime = makeRuntime();
+  const fiber = makeFiber(runtime, document.createElement("div"), () => {});
+  // SAFETY: a plain-value Atom.make holds writable state.
+  const dep = Atom.make(0) as Atom.Writable<number, number>;
+  const deps = new Set<Atom.Atom<unknown>>([dep]);
+  const release = runtime.registry.mount(dep);
+  let renders = 0;
+
+  const run = (): void => {
+    renders += 1;
+  };
+
+  fiber.renderGen = 1;
+  updateRenderDeps(fiber, deps, run);
+  runtime.registry.set(dep, 1);
+  // A parent rerun reads the new value at gen 2 before the queued microtask.
+  fiber.renderGen = 2;
+  updateRenderDeps(fiber, deps, run);
+  runtime.registry.set(dep, 2);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(renders).toBe(1);
+
+  release();
+  closeFiber(fiber);
+  runtime.close();
+});
+
+test("an async render superseded by newer props is ignored on settle", async () => {
+  interface Gate {
+    promise: Promise<boolean>;
+    reject: (reason: Error) => void;
+    resolve: (value: boolean) => void;
+  }
+
+  const gates: Gate[] = [];
+  const errors: Error[] = [];
+  let bump: (() => void) | undefined;
+
+  const AsyncChild = async ({ label }: { label?: unknown }) => {
+    const gate = Promise.withResolvers<boolean>();
+    gates.push(gate);
+    await gate.promise;
+
+    return <p class="late">{String(label)}</p>;
+  };
+
+  const App = () => {
+    const tick = atom(0);
+    bump = () => tick.update((n) => n + 1);
+
+    return (
+      <div>
+        <AsyncChild label={`L${tick()}`} />
+      </div>
+    );
+  };
+
+  const el = shell();
+
+  const unmount = mount(el, App, {
+    onError: (error) => errors.push(error),
+  });
+
+  await until(() => gates.length === 1);
+
+  bump?.();
+  await until(() => gates.length === 2);
+  bump?.();
+  await until(() => gates.length === 3);
+
+  gates[2]?.resolve(true);
+  await until(() => el.textContent === "L2");
+
+  gates[1]?.reject(new Error("stale"));
+  gates[0]?.resolve(true);
+  await nextTask();
+  expect(el.textContent).toBe("L2");
+  expect(errors).toEqual([]);
+
+  unmount();
+  el.remove();
+});
+
+test("unmounting a pending async child releases its runtime work", async () => {
+  const gate = Promise.withResolvers<boolean>();
+  let started = false;
+  let hide: (() => void) | undefined;
+  let idleCalls = 0;
+
+  const AsyncChild = async () => {
+    started = true;
+    await gate.promise;
+
+    return <p class="late">late</p>;
+  };
+
+  const App = () => {
+    const show = atom(true);
+    hide = () => show.set(false);
+
+    return <div>{show() ? <AsyncChild /> : <p class="off">off</p>}</div>;
+  };
+
+  const el = shell();
+
+  const unmount = mount(el, App, {
+    onIdle: () => {
+      idleCalls += 1;
+    },
+  });
+
+  await until(() => started);
+
+  hide?.();
+  await until(() => el.textContent === "off");
+  gate.resolve(true);
+  await until(() => idleCalls > 0);
+  expect(el.textContent).toBe("off");
+
+  unmount();
+  el.remove();
+});
+
+test("ErrorBoundary reset restores fresh atom handles and subscriptions", async () => {
+  let childRenders = 0;
+  let bumpChild: (() => void) | undefined;
+  let failChild: (() => void) | undefined;
+
+  const Child = () => {
+    childRenders += 1;
+    const n = atom(0);
+    const fail = atom(false);
+    bumpChild = () => n.update((x) => x + 1);
+    failChild = () => fail.set(true);
+
+    if (fail()) {
+      throw new Error("boom");
+    }
+
+    return (
+      <button
+        class="child"
+        type="button"
+        onclick={() => n.update((x) => x + 1)}
+      >
+        {n()}
+      </button>
+    );
+  };
+
+  const el = shell();
+
+  const unmount = mount(el, () => (
+    <ErrorBoundary
+      fallback={({ error, reset }: { error: Error; reset: () => void }) => (
+        <button class="retry" type="button" onclick={reset}>
+          {error.message}
+        </button>
+      )}
+    >
+      <Child />
+    </ErrorBoundary>
+  ));
+
+  await until(() => el.textContent === "0");
+
+  el.querySelector<HTMLButtonElement>(".child")?.click();
+  await until(() => el.textContent === "1");
+  const beforeErrorRenders = childRenders;
+
+  failChild?.();
+  await until(() => el.textContent === "boom");
+  const fallbackRenders = childRenders;
+
+  const oldBump = bumpChild;
+  oldBump?.();
+  await nextTask();
+  expect(el.textContent).toBe("boom");
+  expect(childRenders).toBe(fallbackRenders);
+  expect(beforeErrorRenders).toBeGreaterThan(0);
+
+  el.querySelector<HTMLButtonElement>(".retry")?.click();
+  await until(() => el.textContent === "0");
+  const resetRenders = childRenders;
+  oldBump?.();
+  await nextTask();
+  expect(el.textContent).toBe("0");
+  expect(childRenders).toBe(resetRenders);
+
+  el.querySelector<HTMLButtonElement>(".child")?.click();
+  await until(() => el.textContent === "1");
+  expect(childRenders).toBe(resetRenders + 1);
+
+  unmount();
+  el.remove();
+});

@@ -2,7 +2,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { Effect, Schema } from "effect";
-import { renderToString } from "ilha";
+import { renderToString, watch } from "ilha";
 import { render } from "ilha/test";
 
 import { Command, defineComponent } from "./index";
@@ -69,6 +69,46 @@ describe("ssr", () => {
     expect(html).toContain("41");
     expect(html).toContain("data-ilha-state");
     expect(booted).toBe(false);
+  });
+
+  it("keeps update-issued commands dormant during server rendering", async () => {
+    let updates = 0;
+    let runs = 0;
+
+    const start = Command.make("Start", () =>
+      Effect.sync(() => {
+        runs += 1;
+
+        return Msg.cases.Booted.make({});
+      })
+    );
+
+    const Server = defineComponent({
+      message: Msg,
+      model: Schema.Struct({}),
+      name: "Server",
+    }).make({
+      init: () => ({}),
+      update: {
+        Boot: ($) => {
+          updates += 1;
+
+          return $.run(start());
+        },
+        Booted: ($) => $,
+      },
+      view: (h) => {
+        watch.once((): undefined => {
+          h.send(Msg.cases.Boot.make({}))();
+        });
+
+        return <span>server</span>;
+      },
+    });
+
+    expect(await renderToString(() => <Server />)).toContain("server");
+    expect(updates).toBe(1);
+    expect(runs).toBe(0);
   });
 
   it("hydrates the snapshot model, then runs init commands", async () => {

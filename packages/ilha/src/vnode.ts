@@ -11,8 +11,70 @@ import type {
 
 export { Fragment } from "./types.ts";
 
+type RawChild = View | readonly RawChild[];
+
+const flattenInto = (items: readonly RawChild[], out: View[]): void => {
+  for (const item of items) {
+    if (Array.isArray(item)) {
+      flattenInto(item, out);
+    } else {
+      // SAFETY: JSX/h children are View material after flattening arrays.
+      out.push(item as View);
+    }
+  }
+};
+
+const normalizeChildren = (
+  children: RawChild | undefined,
+  owned = false
+): View[] => {
+  if (children === undefined) {
+    return [];
+  }
+
+  if (!Array.isArray(children)) {
+    // SAFETY: single non-array child is a View.
+    return [children as View];
+  }
+
+  for (const item of children) {
+    if (Array.isArray(item)) {
+      const out: View[] = [];
+      flattenInto(children, out);
+
+      return out;
+    }
+  }
+
+  // SAFETY: verified above that `children` contains no nested arrays.
+  return owned ? (children as View[]) : [...children];
+};
+
 /**
- * Untyped factory behind `h`; the JSX runtime forwards through here.
+ * Fast JSX factory: avoids double-cloning props and `Array.flat(Infinity)`.
+ *
+ * @internal
+ */
+export const createJsxVNode = (
+  type: string | Fragment | ComponentFn | JsxComponent,
+  props: PropBag | null | undefined,
+  key?: string | number
+): VNode => {
+  const { key: ownKey, children, ...own } = props ?? {};
+
+  return {
+    $$ilha: 1,
+    // SAFETY: JSX children are View material, including nested arrays.
+    children: normalizeChildren(children as RawChild | undefined),
+    // SAFETY: a JSX key is a string or number when present.
+    key: key === undefined ? (ownKey as string | number | undefined) : key,
+    props: own,
+    type,
+  };
+};
+
+/**
+ * Untyped factory behind `h`; the JSX runtime forwards through `createJsxVNode`.
  *
  * @internal
  */
@@ -21,14 +83,18 @@ export const createVNode = (
   props: PropBag | null | undefined,
   ...rest: View[]
 ): VNode => {
+  // Unlike JSX's fresh props object, callers can reuse and mutate an h()
+  // props bag. Snapshot it so diffing still sees the previous values.
   const { key, children, ...own } = props ?? {};
-  // SAFETY: JSX children props are View material; nested arrays flatten.
-  const all: unknown[] = children === undefined ? rest : [children, ...rest];
+
+  if (children !== undefined) {
+    // SAFETY: `children` is view material, just like the positional children.
+    rest.unshift(children as View);
+  }
 
   return {
     $$ilha: 1,
-    // SAFETY: flat(Infinity) leaves no nested arrays, only child views.
-    children: all.flat(Number.POSITIVE_INFINITY) as View[],
+    children: normalizeChildren(rest, true),
     // SAFETY: a JSX key is a string or number when present.
     key: key as string | number | undefined,
     props: own,

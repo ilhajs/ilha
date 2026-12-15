@@ -78,7 +78,51 @@ Name messages for their cause (`ClickedSave`, `GotUser`). Build them with `Msg.c
 
 ## View with `h`
 
-`view` takes Ilha's `h` plus three helpers, and the current model. `h.props` reads the props; `h.send(...)` returns an event handler — pass a message, or a mapper from the handler argument to a message, where returning `undefined` sends nothing; `h.isRunning(command)` is reactive and flips the view while that command runs.
+`view` takes Ilha's `h` plus the component helpers, and the current model. `h.props` reads the props; `h.send(...)` returns an event handler — pass a message, or a mapper from the handler argument to a message, where returning `undefined` sends nothing; `h.isRunning(command)` is reactive and flips the view while that command runs; `h.lazy(...)` memoizes pure rows.
+
+## Memoize rows with `h.lazy`
+
+Pass a pure builder and its arguments to `h.lazy` to reuse a row's VNode across renders. On a hit, Ilha skips the builder and can skip patching a static subtree. The cache keys on the builder and its first argument with `Map`, and compares the remaining arguments with `Object.is`. Each render drops unused entries and builders.
+
+```tsx twoslash
+import { Schema } from "effect";
+import { defineComponent } from "@ilha/model";
+import type { Helper } from "@ilha/model";
+
+const ListMsg = Schema.TaggedUnion({ Clicked: { id: Schema.Number } });
+const RowSchema = Schema.Struct({ id: Schema.Number, label: Schema.String });
+type Row = typeof RowSchema.Type;
+type ListH = Helper<unknown, typeof ListMsg.Type>;
+
+const rowView = (h: ListH, row: Row, active: boolean) => (
+  <li key={row.id} class={active ? "active" : ""}>
+    <button onclick={h.send(ListMsg.cases.Clicked.make({ id: row.id }))}>
+      {row.label}
+    </button>
+  </li>
+);
+
+export const List = defineComponent({
+  name: "List",
+  model: Schema.Struct({
+    rows: Schema.Array(RowSchema),
+    selected: Schema.Number,
+  }),
+  message: ListMsg,
+}).make({
+  init: () => ({ rows: [{ id: 1, label: "First" }], selected: 0 }),
+  update: {
+    Clicked: ($, { id }) => $.evolve({ selected: id }),
+  },
+  view: (h, model) => (
+    <ul>
+      {model.rows.map((row) => h.lazy(rowView, row, row.id === model.selected))}
+    </ul>
+  ),
+});
+```
+
+Keep the builder pure: derive its view from its arguments and `h.props`, with no side effects. Do not call `h.isRunning` or read other reactive or mutable state inside the builder; a cache hit does not rerun it, so those reads go stale. Changing props clears the cache. Use a stable first argument per item, such as its id or an immutable row object. Only the first call for a given builder and first argument in each render uses the cache. Later calls with the same key run the builder without replacing the cached result.
 
 ## Children
 
