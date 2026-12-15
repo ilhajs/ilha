@@ -1,6 +1,5 @@
 import { isAtomHandle } from "./atom.ts";
-import { eventTypeFromProp, setEventHandler } from "./events.ts";
-import type { IlhaNode } from "./events.ts";
+import { bindEvents, eventTypeFromProp } from "./events.ts";
 import {
   morphInner,
   place,
@@ -124,6 +123,9 @@ const isCamelOn = (k: string): boolean => {
 
   return c >= 65 && c <= 90;
 };
+
+const isEventKey = (key: string): boolean =>
+  startsWithOn(key) && (key.length >= 5 || isCamelOn(key));
 
 const isSrcdoc = (k: string): boolean =>
   k.length === 6 && (k === "srcdoc" || k.toLowerCase() === "srcdoc");
@@ -337,28 +339,13 @@ const applySingleMountProp = (
   v: PropValue | undefined,
   fiber: FiberLocal,
   ns: string | undefined,
-  deferSelectValue: boolean,
+  deferValue: boolean,
   ctx: PaintCtx
 ): boolean => {
   if (k === "class" || k === "className") {
     writeClass(el, v, ns, true);
 
     return false;
-  }
-
-  if (startsWithOn(k)) {
-    const evType = eventTypeFromProp(k);
-
-    if (evType !== undefined) {
-      // SAFETY: every DOM Element can carry IlhaNode expando handler slots.
-      setEventHandler(el as IlhaNode, evType, v, fiber);
-
-      return false;
-    }
-
-    if (isCamelOn(k) || k.length >= 5) {
-      return false;
-    }
   }
 
   if (k === "ref") {
@@ -378,7 +365,7 @@ const applySingleMountProp = (
   }
 
   if (isFormControlKey(k)) {
-    return deferSelectValue && k === "value"
+    return deferValue && k === "value"
       ? false
       : applyFormProp(el, k, v, fiber, true);
   }
@@ -395,27 +382,37 @@ const applyMountProps = (
   props: PropBag,
   fiber: FiberLocal,
   ns: string | undefined,
-  deferSelectValue: boolean,
+  deferValue: boolean,
   ctx: PaintCtx
 ): boolean => {
   let hasDynamic = false;
+  let hasEvents = false;
 
   for (const k in props) {
     if (k === "children" || k === "key" || !Object.hasOwn(props, k)) {
       continue;
     }
 
-    if (
-      applySingleMountProp(el, k, props[k], fiber, ns, deferSelectValue, ctx)
+    if (isEventKey(k)) {
+      hasEvents = true;
+    } else if (
+      applySingleMountProp(el, k, props[k], fiber, ns, deferValue, ctx)
     ) {
       hasDynamic = true;
     }
   }
 
+  if (hasEvents) {
+    bindEvents(el, props, fiber);
+  }
+
   return hasDynamic;
 };
 
-const applyDeferredSelectValue = (
+const hasExplicitValue = (view: VNode): boolean =>
+  view.props.value !== undefined && view.props.value !== null;
+
+const applyDeferredFormValue = (
   el: Element,
   props: PropBag,
   fiber: FiberLocal
@@ -429,7 +426,6 @@ const patchChangedProp = (
   el: Element,
   k: string,
   nextVal: PropValue | undefined,
-  fiber: FiberLocal,
   ns: string | undefined,
   preserve: string | null
 ): void => {
@@ -439,21 +435,6 @@ const patchChangedProp = (
     }
 
     return;
-  }
-
-  if (startsWithOn(k)) {
-    const evType = eventTypeFromProp(k);
-
-    if (evType !== undefined) {
-      // SAFETY: every DOM Element can carry IlhaNode expando handler slots.
-      setEventHandler(el as IlhaNode, evType, nextVal, fiber);
-
-      return;
-    }
-
-    if (isCamelOn(k) || k.length >= 5) {
-      return;
-    }
   }
 
   if (k === "style") {
@@ -487,7 +468,6 @@ const removeDroppedProp = (
   el: Element,
   k: string,
   nextProps: PropBag,
-  fiber: FiberLocal,
   preserve: string | null
 ): void => {
   if (isFormControlKey(k)) {
@@ -506,22 +486,6 @@ const removeDroppedProp = (
     }
 
     return;
-  }
-
-  if (startsWithOn(k)) {
-    const evType = eventTypeFromProp(k);
-
-    if (evType !== undefined) {
-      // Don't clear an event that was just rebound under a different casing.
-      if (
-        !Object.keys(nextProps).some((key) => eventTypeFromProp(key) === evType)
-      ) {
-        // SAFETY: every DOM Element can carry IlhaNode expando handler slots.
-        setEventHandler(el as IlhaNode, evType, undefined, fiber);
-      }
-
-      return;
-    }
   }
 
   if (k === "htmlFor") {
@@ -594,7 +558,7 @@ const matchesLiveProp = (
   key: string,
   value: PropValue | undefined
 ): boolean => {
-  if (isFunction(value) || startsWithOn(key)) {
+  if (isFunction(value)) {
     return true;
   }
 
@@ -617,11 +581,12 @@ const patchProps = (
   nextProps: PropBag,
   fiber: FiberLocal,
   ns: string | undefined,
-  deferSelectValue: boolean,
+  deferValue: boolean,
   preserve: string | null,
   ctx: PaintCtx
 ): boolean => {
   let hasDynamic = false;
+  let hasEvents = false;
 
   for (const k in nextProps) {
     if (k === "children" || k === "key" || !Object.hasOwn(nextProps, k)) {
@@ -640,7 +605,7 @@ const patchProps = (
 
     if (isFormControlKey(k)) {
       if (
-        !(deferSelectValue && k === "value") &&
+        !(deferValue && k === "value") &&
         applyFormProp(el, k, nextVal, fiber, false)
       ) {
         hasDynamic = true;
@@ -649,19 +614,27 @@ const patchProps = (
       continue;
     }
 
-    if (
+    if (isEventKey(k)) {
+      hasEvents = true;
+    } else if (
       !Object.is(prevProps[k], nextVal) ||
       (k === "style" && isObject(nextVal)) ||
       !matchesLiveProp(el, k, nextVal)
     ) {
-      patchChangedProp(el, k, nextVal, fiber, ns, preserve);
+      patchChangedProp(el, k, nextVal, ns, preserve);
     }
   }
 
   for (const k in prevProps) {
-    if (shouldDrop(k, prevProps, nextProps, ns)) {
-      removeDroppedProp(el, k, nextProps, fiber, preserve);
+    if (isEventKey(k)) {
+      hasEvents = true;
+    } else if (shouldDrop(k, prevProps, nextProps, ns)) {
+      removeDroppedProp(el, k, nextProps, preserve);
     }
+  }
+
+  if (hasEvents) {
+    bindEvents(el, nextProps, fiber);
   }
 
   return hasDynamic;
@@ -670,6 +643,21 @@ const patchProps = (
 // Component, atom, function and stream hosts share their lifetime and slot
 // bookkeeping with the SSR and hydration painters.
 const hostSlots = new WeakMap<Element, MountedHole>();
+
+/** Leave a removable anchor when a direct slot gives its host to another
+ * position, including a subtree reconciled by the live DOM morph. */
+export const releaseHostSlot = (dom: Element): void => {
+  const former = hostSlots.get(dom);
+
+  if (former) {
+    hostSlots.delete(dom);
+
+    if (dom.parentNode) {
+      former.dom = document.createTextNode("");
+      dom.before(former.dom);
+    }
+  }
+};
 
 const materializeHole = (
   view: View,
@@ -684,14 +672,7 @@ const materializeHole = (
     return prev;
   }
 
-  // An atom or component may move to another slot before we visit its old
-  // position. Leave an anchor there so that patch cannot remove the live host.
-  const former = hostSlots.get(dom);
-
-  if (former && dom.parentNode) {
-    former.dom = document.createTextNode("");
-    dom.before(former.dom);
-  }
+  releaseHostSlot(dom);
 
   const slot: MountedHole = {
     dom,
@@ -863,10 +844,13 @@ const mountElementView = (
     el.setAttribute(KEY_ATTR, String(view.key));
   }
 
-  const isSelect = tag === "select" || tag === "SELECT";
-  let hasDynamic = applyMountProps(el, view.props, fiber, ns, isSelect, ctx);
+  const isTextarea = el.localName === "textarea";
+  const deferValue = isTextarea || el.localName === "select";
+
+  let hasDynamic = applyMountProps(el, view.props, fiber, ns, deferValue, ctx);
+
   const rawChildren = view.children;
-  const len = rawChildren.length;
+  const len = isTextarea && hasExplicitValue(view) ? 0 : rawChildren.length;
   let text: string | undefined;
   let mountedChildren: MountedNode[] | undefined;
 
@@ -900,7 +884,7 @@ const mountElementView = (
     }
   }
 
-  if (isSelect && applyDeferredSelectValue(el, view.props, fiber)) {
+  if (deferValue && applyDeferredFormValue(el, view.props, fiber)) {
     hasDynamic = true;
   }
 
@@ -910,8 +894,7 @@ const mountElementView = (
     hasDynamic:
       hasDynamic ||
       view.props.open !== undefined ||
-      (len > 0 &&
-        (tag === "textarea" || view.props.contenteditable !== undefined)),
+      (len > 0 && (isTextarea || view.props.contenteditable !== undefined)),
     key: hasKey(view) ? view.key : undefined,
     kind: KIND_EL,
     tag,
@@ -987,21 +970,14 @@ const patchSingleTextChild = (
   el: Element,
   nextText: string
 ): void => {
-  if (prev.text === nextText) {
-    return;
-  }
-
   const first = el.firstChild;
 
-  if (first?.nodeType === 3) {
-    first.nodeValue = nextText;
-  } else {
+  if (first?.nodeType === 3 && !first.nextSibling) {
+    if (first.nodeValue !== nextText) {
+      first.nodeValue = nextText;
+    }
+  } else if (first || nextText) {
     el.textContent = nextText;
-  }
-
-  if (el.localName === "textarea") {
-    // SAFETY: textarea exposes live `.value`.
-    (el as HTMLTextAreaElement).value = nextText;
   }
 
   prev.text = nextText;
@@ -1071,7 +1047,7 @@ const patchElementChildren = (
   return false;
 };
 
-const patchEditable = (
+const morphLiveChildren = (
   prev: MountedEl,
   next: VNode,
   fiber: FiberLocal,
@@ -1125,6 +1101,35 @@ const retainChildren = (el: Element, fiber: FiberLocal): void => {
   }
 };
 
+const patchTextarea = (
+  prev: MountedEl,
+  next: VNode,
+  el: HTMLTextAreaElement,
+  fiber: FiberLocal,
+  ns: string | undefined,
+  ctx: PaintCtx
+): void => {
+  // A controlled value owns both the live value and the default text.
+  // Don't rebuild fallback text (or reset the caret) before applying it.
+  if (hasExplicitValue(next)) {
+    prev.children = undefined;
+    prev.text = undefined;
+
+    return;
+  }
+
+  if (hasExplicitValue(prev.vnode) && next.children.length > 0) {
+    // defaultValue created a text node outside the mounted child list.
+    prev.text = el.defaultValue;
+  }
+
+  patchElementChildren(prev, el, next.children, fiber, ns, ctx);
+
+  if (next.children.length > 0 && el.value !== el.textContent) {
+    el.value = el.textContent;
+  }
+};
+
 const patchElementNode = (
   prev: MountedEl,
   next: VNode,
@@ -1139,6 +1144,7 @@ const patchElementNode = (
   const el = prev.dom;
   const ns = childNsFor(prev.tag, parentNs);
   const isSelect = prev.tag === "select" || prev.tag === "SELECT";
+  const isTextarea = el instanceof HTMLTextAreaElement;
   const preserve = el.getAttribute(PRESERVE_ATTR);
 
   let hasDynamic = patchProps(
@@ -1147,15 +1153,13 @@ const patchElementNode = (
     next.props,
     fiber,
     ns,
-    isSelect,
+    isSelect || isTextarea,
     preserve,
     ctx
   );
 
   const ce = next.props.contenteditable;
-  hasDynamic ||=
-    next.props.open !== undefined ||
-    (next.children.length > 0 && (prev.tag === "textarea" || ce !== undefined));
+  hasDynamic ||= next.props.open !== undefined;
 
   const incoming = next.props[PRESERVE_ATTR];
 
@@ -1165,26 +1169,24 @@ const patchElementNode = (
 
   if (keepChildren) {
     retainChildren(el, fiber);
+    // External edits can replace or merge nodes. Once control returns,
+    // reconcile against live children, never the stale mounted records.
+    prev.morphChildren = true;
     hasDynamic = true;
-  } else {
-    if (prev.morphChildren || isEditable(ce)) {
-      patchEditable(prev, next, fiber, ctx);
-      hasDynamic = true;
-    } else if (patchElementChildren(prev, el, next.children, fiber, ns, ctx)) {
-      hasDynamic = true;
-    }
-
-    if (
-      prev.tag === "textarea" &&
-      next.children.length > 0 &&
-      el instanceof HTMLTextAreaElement &&
-      el.value !== el.textContent
-    ) {
-      el.value = el.textContent;
-    }
+  } else if (isTextarea) {
+    patchTextarea(prev, next, el, fiber, ns, ctx);
+    hasDynamic ||= next.children.length > 0;
+  } else if (prev.morphChildren || isEditable(ce)) {
+    morphLiveChildren(prev, next, fiber, ctx);
+    hasDynamic = true;
+  } else if (patchElementChildren(prev, el, next.children, fiber, ns, ctx)) {
+    hasDynamic = true;
   }
 
-  if (isSelect && applyDeferredSelectValue(el, next.props, fiber)) {
+  if (
+    (isSelect || isTextarea) &&
+    applyDeferredFormValue(el, next.props, fiber)
+  ) {
     hasDynamic = true;
   }
 
@@ -1202,31 +1204,14 @@ const patchTextNode = (
   parentNs: string | undefined,
   ctx: PaintCtx
 ): MountedNode => {
-  if (skip(next)) {
-    if (prev.text !== "") {
-      prev.dom.nodeValue = "";
-      prev.text = "";
+  if (skip(next) || isPrimitiveText(next)) {
+    const text = skip(next) ? "" : String(next);
+
+    if (prev.dom.nodeValue !== text) {
+      prev.dom.nodeValue = text;
     }
 
-    return prev;
-  }
-
-  if (isString(next)) {
-    if (prev.text !== next) {
-      prev.dom.nodeValue = next;
-      prev.text = next;
-    }
-
-    return prev;
-  }
-
-  if (isNumber(next) || isBigInt(next)) {
-    const str = String(next);
-
-    if (prev.text !== str) {
-      prev.dom.nodeValue = str;
-      prev.text = str;
-    }
+    prev.text = text;
 
     return prev;
   }
@@ -1352,6 +1337,7 @@ const bindCloneProps = (
 ): boolean => {
   const original = template.sample.vnode.props;
   let count = 0;
+  let hasEvents = false;
 
   for (const k in props) {
     if (!Object.hasOwn(props, k)) {
@@ -1373,10 +1359,14 @@ const bindCloneProps = (
         return false;
       }
 
-      setEventHandler(dom, event, value, fiber);
+      hasEvents = true;
     } else if (!Object.is(value, original[k])) {
       return false;
     }
+  }
+
+  if (hasEvents) {
+    bindEvents(dom, props, fiber);
   }
 
   return count === template.props;

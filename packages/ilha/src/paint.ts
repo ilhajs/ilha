@@ -1,5 +1,5 @@
 import { ilhaWarn } from "./diagnostics.ts";
-import { paintDirect } from "./dom-patch.ts";
+import { paintDirect, releaseHostSlot } from "./dom-patch.ts";
 import { bindEvents } from "./events.ts";
 import {
   committedElement,
@@ -73,7 +73,11 @@ export const { paint } = createPainter<Node, Element>(
     // SAFETY: DOM fiber roots are Elements.
     placeChildren: (root, nodes) => placeChildren(root as Element, nodes),
     // A connected host stays where it is; the morph resolves the stand-in.
-    reuseNode: (host) => (host.isConnected ? standInFor(host) : host),
+    reuseNode: (host) => {
+      releaseHostSlot(host);
+
+      return host.isConnected ? standInFor(host) : host;
+    },
     setFormControl: (el, key, v) => {
       // SAFETY: form controls expose value/checked/selected live properties.
       const node = el as FormNode;

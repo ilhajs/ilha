@@ -2,6 +2,7 @@
 import { describe, expect, it } from "bun:test";
 
 import { Effect, Schema } from "effect";
+import type { View } from "ilha";
 import { render } from "ilha/test";
 
 import { Command, defineComponent } from "./index";
@@ -652,6 +653,212 @@ describe("parent and child", () => {
     expect(ui.query("output")?.textContent).toBe("1");
     await ui.click('[data-testid="deferred-run"]');
     expect(ui.query("output")?.textContent).toBe("11");
+    expect(ui.errors).toEqual([]);
+    ui.unmount();
+  });
+
+  it("materializes nested iterators in cached lazy views without cloning unaffected VNodes", async () => {
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    const BumpMsg = Schema.TaggedUnion({ Bump: {} });
+
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    type BumpMsg = typeof BumpMsg.Type;
+
+    const builds: string[] = [];
+    const mixedViews: unknown[] = [];
+    const stable = <em>stable</em>;
+
+    const buildNested = (_h: Helper<unknown, BumpMsg>) => {
+      builds.push("nested");
+
+      return [["A"].values()];
+    };
+
+    const buildVNode = (_h: Helper<unknown, BumpMsg>) => {
+      builds.push("vnode");
+
+      return <p>{["B"].values()}</p>;
+    };
+
+    const buildMixed = (_h: Helper<unknown, BumpMsg>) => {
+      builds.push("mixed");
+
+      return [stable, ["C"].values()];
+    };
+
+    const LazyIterators = defineComponent({
+      message: BumpMsg,
+      model: Schema.Struct({ n: Schema.Number }),
+      name: "LazyIterators",
+    }).make({
+      init: () => ({ n: 0 }),
+      update: {
+        Bump: ($) => $.evolve({ n: (n) => n + 1 }),
+      },
+      view: (h, model) => {
+        const mixed = h.lazy(buildMixed);
+        mixedViews.push(mixed);
+
+        return (
+          <div>
+            {h.lazy(buildNested)}
+            {h.lazy(buildVNode)}
+            {mixed}
+            <output>{model.n}</output>
+            <button
+              data-testid="iter-bump"
+              onclick={h.send(BumpMsg.cases.Bump.make({}))}
+            >
+              bump
+            </button>
+          </div>
+        );
+      },
+    });
+
+    const ui = render(() => <LazyIterators />);
+    await ui.settled();
+    expect(ui.text()).toContain("A");
+    expect(ui.text()).toContain("B");
+    expect(ui.text()).toContain("C");
+    expect(ui.text()).toContain("stable");
+    expect(builds).toHaveLength(3);
+    const [firstMixed] = mixedViews;
+    expect(Array.isArray(firstMixed)).toBe(true);
+
+    if (Array.isArray(firstMixed)) {
+      expect(firstMixed[0]).toBe(stable);
+    }
+
+    // Cache hits reuse the materialized views without re-consuming iterators.
+    await ui.click('[data-testid="iter-bump"]');
+    expect(builds).toHaveLength(3);
+    expect(ui.text()).toContain("A");
+    expect(ui.text()).toContain("B");
+    expect(ui.text()).toContain("C");
+    expect(mixedViews[1]).toBe(mixedViews[0]);
+    expect(ui.errors).toEqual([]);
+    ui.unmount();
+  });
+
+  it("evicts a lazy key after a recursive same-key rebuild", async () => {
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    const SetMsg = Schema.TaggedUnion({
+      Set: { mode: Schema.String },
+    });
+
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    type SetMsg = typeof SetMsg.Type;
+
+    const builds: string[] = [];
+
+    const build = (
+      h: Helper<unknown, SetMsg>,
+      key: string,
+      depth: number
+    ): View => {
+      builds.push(`${key}:${depth}`);
+
+      if (depth === 0) {
+        return <span>{key}</span>;
+      }
+
+      return <div>{h.lazy(build, key, depth - 1)}</div>;
+    };
+
+    const RecursiveLazy = defineComponent({
+      message: SetMsg,
+      model: Schema.Struct({ mode: Schema.String }),
+      name: "RecursiveLazy",
+    }).make({
+      init: () => ({ mode: "a" }),
+      update: {
+        Set: ($, { mode }) => $.set({ mode }),
+      },
+      view: (h, model) => (
+        <div>
+          {h.lazy(build, model.mode, 1)}
+          <button
+            data-testid="lazy-mode-a"
+            onclick={h.send(SetMsg.cases.Set.make({ mode: "a" }))}
+          >
+            a
+          </button>
+          <button
+            data-testid="lazy-mode-b"
+            onclick={h.send(SetMsg.cases.Set.make({ mode: "b" }))}
+          >
+            b
+          </button>
+        </div>
+      ),
+    });
+
+    const ui = render(() => <RecursiveLazy />);
+    await ui.settled();
+    expect(ui.text()).toContain("a");
+    expect(builds).toEqual(["a:1", "a:0"]);
+
+    builds.length = 0;
+    await ui.click('[data-testid="lazy-mode-b"]');
+    expect(ui.text()).toContain("b");
+    expect(builds).toEqual(["b:1", "b:0"]);
+
+    builds.length = 0;
+    await ui.click('[data-testid="lazy-mode-a"]');
+    expect(ui.text()).toContain("a");
+    expect(builds).toEqual(["a:1", "a:0"]);
+    expect(ui.errors).toEqual([]);
+    ui.unmount();
+  });
+
+  it("redecodes props mutated in place on a local rerender", async () => {
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    const BumpMsg = Schema.TaggedUnion({ Bump: {} });
+
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    type BumpMsg = typeof BumpMsg.Type;
+
+    const bag = { label: "a" };
+
+    const MutableProps = defineComponent({
+      message: BumpMsg,
+      model: Schema.Struct({ n: Schema.Number, seen: Schema.String }),
+      name: "MutableProps",
+      props: Schema.Struct({ label: Schema.String }),
+    }).make({
+      init: (_$, props) => ({ n: 0, seen: props.label }),
+      update: {
+        Bump: ($) =>
+          $.evolve({
+            n: (n) => n + 1,
+            seen: () => $.props.label,
+          }),
+      },
+      view: (h, model) => (
+        <div>
+          <b>
+            {h.props.label}:{model.n}:{model.seen}
+          </b>
+          <button
+            data-testid="props-bump"
+            onclick={h.send(BumpMsg.cases.Bump.make({}))}
+          >
+            bump
+          </button>
+        </div>
+      ),
+    });
+
+    const ui = render(() => <MutableProps props={bag} />);
+    await ui.settled();
+    expect(ui.query("b")?.textContent).toBe("a:0:a");
+
+    bag.label = "b";
+    await ui.click('[data-testid="props-bump"]');
+    expect(ui.query("b")?.textContent).toBe("b:1:a");
+    await ui.click('[data-testid="props-bump"]');
+    expect(ui.query("b")?.textContent).toBe("b:2:b");
     expect(ui.errors).toEqual([]);
     ui.unmount();
   });

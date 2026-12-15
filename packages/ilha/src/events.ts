@@ -5,7 +5,7 @@ import type { FiberLocal } from "./runtime.ts";
 import { isFunction } from "./shared.ts";
 import type { PropBag, PropValue } from "./types.ts";
 
-export interface IlhaNode extends Element {
+interface IlhaNode extends Element {
   /** Fast-path slot for `click` (avoids allocating a handler map per row). */
   __ilhaClick?: PropValue | undefined;
   /** Current handler per non-click event type; allocated only when needed. */
@@ -112,43 +112,6 @@ const ensureListener = (el: IlhaNode, type: string): void => {
   el.addEventListener(type, onNativeEvent);
 };
 
-/** Set or clear a single event handler on `el` (used by the direct DOM patcher). */
-export const setEventHandler = (
-  el: IlhaNode,
-  type: string,
-  handler: PropValue | undefined,
-  fiber: FiberLocal
-): void => {
-  if (!isFunction(handler)) {
-    if (type === "click") {
-      if (el.__ilhaClick !== undefined) {
-        el.__ilhaClick = undefined;
-      }
-    } else if (el.__ilhaHandlers) {
-      el.__ilhaHandlers[type] = undefined;
-    }
-
-    return;
-  }
-
-  if (type === "click") {
-    el.__ilhaClick = handler;
-  } else {
-    let map = el.__ilhaHandlers;
-
-    if (!map) {
-      // SAFETY: null-prototype map stores event handlers by lowercase event type.
-      map = Object.create(null) as Record<string, PropValue | undefined>;
-      el.__ilhaHandlers = map;
-    }
-
-    map[type] = handler;
-  }
-
-  el.__ilhaFiber = fiber;
-  ensureListener(el, type);
-};
-
 const hasEvents = (el: IlhaNode): boolean =>
   el.__ilhaClick !== undefined || el.__ilhaHandlers !== undefined;
 
@@ -181,6 +144,8 @@ const install = (
   }
 };
 
+/** Bind the first callable prop per native event type, replacing the whole
+ * previous set so a surviving alias takes over when the first is removed. */
 export const bindEvents = (
   el: Element,
   props: PropBag,

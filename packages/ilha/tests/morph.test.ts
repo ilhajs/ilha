@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { atom, h } from "../src/index.ts";
 import { morphInner } from "../src/morph.ts";
+import { render } from "../src/test.ts";
 
 test("keyed morph moves node and keeps identity", () => {
   const from = document.createElement("ul");
@@ -173,3 +175,67 @@ test("keyed morph with disjoint keys replaces DOM nodes instead of patching in p
   expect(from.children[0]).not.toBe(r1);
   expect(from.children[1]).not.toBe(r2);
 });
+
+const Child = () => h("input", { id: "child" });
+
+for (const nested of [false, true]) {
+  test(`hydrated keyed morph moves the connected host before cleanup (nested: ${nested})`, async () => {
+    let move: (() => void) | undefined;
+
+    const ui = render(
+      () => {
+        const wrapped = atom(false);
+        move = () => wrapped.set(true);
+        const child = h(Child, null);
+
+        if (wrapped()) {
+          return h("article", { key: "new" }, child);
+        }
+
+        return nested
+          ? h("aside", { key: "old" }, child)
+          : [child, h("aside", { key: "old" })];
+      },
+      { ssr: true }
+    );
+
+    // happy-dom lacks the native state-preserving move. Record whether
+    // the browser would still be able to move the connected host.
+    const original = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "moveBefore"
+    );
+
+    const moves: Node[] = [];
+
+    try {
+      await ui.settled();
+      const input = ui.query("input");
+      const host = input?.parentElement;
+      Object.defineProperty(Element.prototype, "moveBefore", {
+        configurable: true,
+        value(this: Element, node: Node, ref: Node | null) {
+          if (node.isConnected) {
+            moves.push(node);
+          }
+
+          this.insertBefore(node, ref);
+        },
+      });
+
+      move?.();
+      await ui.settled();
+      expect(ui.query("article input")).toBe(input);
+      expect(ui.query("aside")).toBeNull();
+      expect(moves).toContain(host);
+    } finally {
+      if (original) {
+        Object.defineProperty(Element.prototype, "moveBefore", original);
+      } else {
+        Reflect.deleteProperty(Element.prototype, "moveBefore");
+      }
+
+      ui.unmount();
+    }
+  });
+}

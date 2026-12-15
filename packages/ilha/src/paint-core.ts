@@ -582,7 +582,17 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
       }
 
       if (patch && !fiber.wasHydrated) {
-        patch(fiber, view, direct);
+        const refStart = pendingRefs.length;
+
+        try {
+          patch(fiber, view, direct);
+        } catch (error) {
+          // A partial patch may already have removed nodes referenced by
+          // the old records. Start the error paint from the actual root.
+          fiber.mounted = undefined;
+          pendingRefs.length = refStart;
+          throw error;
+        }
       } else if (
         Array.isArray(view) &&
         view.length > 0 &&

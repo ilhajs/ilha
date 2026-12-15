@@ -309,24 +309,22 @@ export const stableSet = (olds: (number | undefined)[]): Set<number> => {
 
 /**
  * Make `parent`'s children exactly `nodes` with the fewest moves. Nodes that
- * keep their relative order stay attached; removed nodes leave first.
+ * keep their relative order stay attached. Move hosts out of stale ancestors
+ * before removing those ancestors.
  */
 export const placeChildren = (parent: Element, rendered: Node[]): void => {
   const focus = snapshotFocus();
   const nodes = rendered.map(liveOf);
   const wanted = new Set(nodes);
   const oldIndex = new Map<Node, number>();
+  let hadStale = false;
 
-  for (let child = parent.firstChild; child;) {
-    const after: ChildNode | null = child.nextSibling;
-
+  for (let child = parent.firstChild; child; child = child.nextSibling) {
     if (wanted.has(child)) {
       oldIndex.set(child, oldIndex.size);
     } else {
-      child.remove();
+      hadStale = true;
     }
-
-    child = after;
   }
 
   const stable = stableSet(nodes.map((n) => oldIndex.get(n)));
@@ -344,6 +342,18 @@ export const placeChildren = (parent: Element, rendered: Node[]): void => {
     }
 
     next = node;
+  }
+
+  if (hadStale) {
+    for (let child = parent.firstChild; child;) {
+      const after: ChildNode | null = child.nextSibling;
+
+      if (!wanted.has(child)) {
+        child.remove();
+      }
+
+      child = after;
+    }
   }
 
   restoreFocus(focus);
@@ -681,6 +691,10 @@ const morphKeyedChildren = (
     fromIndex.set(node, i);
   }
 
+  // Matching consumes top-level stand-ins. Remember whether any host
+  // might need to move out of an old container before clearing it.
+  const canClear = activeStandIns === 0;
+
   const { matchedFrom, usedFrom } = matchKeyedNodes(
     fromNodes,
     fromIndex,
@@ -688,15 +702,10 @@ const morphKeyedChildren = (
     fromByKey
   );
 
-  // Remove stale `from` nodes first (disjoint keyed replace drops all old nodes).
-  if (usedFrom.size === 0 && fromNodes.length > 1) {
+  const cleared = canClear && usedFrom.size === 0 && fromNodes.length > 1;
+
+  if (cleared) {
     fromParent.textContent = "";
-  } else {
-    for (const node of fromNodes) {
-      if (!usedFrom.has(node) && !claimed.has(node)) {
-        node.remove();
-      }
-    }
   }
 
   // Morph matched pairs in place before positioning with minimal LIS moves.
@@ -729,6 +738,19 @@ const morphKeyedChildren = (
     }
 
     next = node;
+  }
+
+  if (!cleared && usedFrom.size < fromNodes.length) {
+    // Retained hosts moved out during positioning; now stale containers can go.
+    for (const node of fromNodes) {
+      if (
+        !usedFrom.has(node) &&
+        !claimed.has(node) &&
+        node.parentNode === fromParent
+      ) {
+        node.remove();
+      }
+    }
   }
 };
 

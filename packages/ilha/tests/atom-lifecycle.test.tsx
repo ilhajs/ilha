@@ -210,6 +210,69 @@ test("an async render superseded by newer props is ignored on settle", async () 
   el.remove();
 });
 
+for (const staleFirst of [true, false]) {
+  test(`stale post-await reads never subscribe another render (stale first: ${staleFirst})`, async () => {
+    const sibling = Promise.withResolvers<true>();
+    const stale = Promise.withResolvers<true>();
+    const fresh = Promise.withResolvers<true>();
+    let bump: (() => void) | undefined;
+    let editA: (() => void) | undefined;
+    let editB: (() => void) | undefined;
+    let rendersA = 0;
+    let rendersB = 0;
+
+    const B = async () => {
+      const own = atom(0);
+      rendersB += 1;
+      editB = () => own.update((n) => n + 1);
+      await sibling.promise;
+
+      return <b>{own()}</b>;
+    };
+
+    const A = async ({ latest }: { latest: boolean }) => {
+      const own = atom(0);
+      rendersA += 1;
+      editA = () => own.update((n) => n + 1);
+      await (latest ? fresh : stale).promise;
+
+      return <i>{latest ? "new" : own()}</i>;
+    };
+
+    const el = shell();
+
+    const unmount = mount(el, () => {
+      const latest = atom(false);
+      bump = () => latest.set(true);
+
+      return [<B key="b" />, <A key="a" latest={latest()} />];
+    });
+
+    try {
+      await until(() => rendersA === 1 && rendersB === 1);
+      bump?.();
+      await until(() => rendersA === 2);
+      const [first, second] = staleFirst ? [stale, fresh] : [fresh, stale];
+      first.resolve(true);
+      await nextTask();
+      second.resolve(true);
+      await until(() => el.textContent === "new");
+      sibling.resolve(true);
+      await until(() => el.textContent === "0new");
+
+      editA?.();
+      await nextTask();
+      expect([rendersA, rendersB]).toEqual([2, 1]);
+      editB?.();
+      await until(() => el.textContent === "1new");
+      expect(rendersB).toBe(2);
+    } finally {
+      unmount();
+      el.remove();
+    }
+  });
+}
+
 test("unmounting a pending async child releases its runtime work", async () => {
   const gate = Promise.withResolvers<boolean>();
   let started = false;

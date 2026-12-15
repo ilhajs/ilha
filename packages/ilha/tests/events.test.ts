@@ -3,6 +3,8 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 
 import { atom, h, mount } from "../src/index.ts";
+import { jsx } from "../src/jsx-runtime.ts";
+import { render } from "../src/test.ts";
 
 test("event Effect is interrupted on unmount", async () => {
   let ran = false;
@@ -277,20 +279,23 @@ test("non-click handlers replace and clear on rerender", async () => {
     return input;
   };
 
-  findInput().dispatchEvent(new Event("input"));
+  const input = findInput();
+  input.dispatchEvent(new Event("input"));
   expect(seen).toEqual(["input:field"]);
 
   const secondIdle = waitIdle();
   setMode?.(1);
   await secondIdle;
-  findInput().dispatchEvent(new Event("input"));
-  findInput().dispatchEvent(new Event("change"));
+  expect(findInput()).toBe(input);
+  input.dispatchEvent(new Event("input"));
+  input.dispatchEvent(new Event("change"));
   expect(seen).toEqual(["input:field", "change:field"]);
 
   const thirdIdle = waitIdle();
   setMode?.(2);
   await thirdIdle;
-  findInput().dispatchEvent(new Event("change"));
+  expect(findInput()).toBe(input);
+  input.dispatchEvent(new Event("change"));
   expect(seen).toEqual(["input:field", "change:field"]);
   unmount();
   el.remove();
@@ -367,4 +372,94 @@ test("string event handlers are never stored or bound", () => {
   expect("__ilhaClickBound" in painted).toBe(false);
   painted.click();
   el.remove();
+});
+
+for (const ssr of [false, true]) {
+  test(`click and input use the first callable alias through updates (ssr: ${ssr})`, async () => {
+    const seen: string[] = [];
+
+    const record = (label: string) => () => {
+      seen.push(label);
+    };
+
+    const a = record("a");
+    const b = record("b");
+    const c = record("c");
+
+    const states = [
+      { onclick: a, onClick: b, oninput: a, onInput: b },
+      { onclick: c, onClick: b, oninput: c, onInput: b },
+      { onClick: b, onInput: b },
+      { onClick: b, onclick: a, onInput: b, oninput: a },
+      { onClick: null, onclick: a, onInput: null, oninput: a },
+      { onclick: null, oninput: null },
+    ];
+
+    const ui = render(
+      () => {
+        const mode = atom(0);
+
+        return h(
+          "div",
+          null,
+          h("button", { onclick: () => mode.update((n) => n + 1) }, "change"),
+          jsx("my-button", states[mode()])
+        );
+      },
+      { ssr }
+    );
+
+    try {
+      await ui.settled();
+      const button = ui.query("my-button");
+
+      const check = (expected: string[]) => {
+        expect(ui.query("my-button")).toBe(button);
+        button?.dispatchEvent(new Event("click"));
+        button?.dispatchEvent(new Event("input"));
+        expect(seen.splice(0)).toEqual(expected);
+      };
+
+      check(["a", "a"]);
+      await ui.click("button");
+      check(["c", "c"]);
+      await ui.click("button");
+      check(["b", "b"]);
+      await ui.click("button");
+      check(["b", "b"]);
+      await ui.click("button");
+      check(["a", "a"]);
+      await ui.click("button");
+      check([]);
+    } finally {
+      ui.unmount();
+    }
+  });
+}
+
+test("cloned siblings bind their own first callable event aliases", async () => {
+  const calls: string[] = [];
+
+  const rows = Array.from({ length: 12 }, (_, id) => {
+    const record = (name: string) => () => {
+      calls.push(`${id}:${name}`);
+    };
+
+    return jsx("span", {
+      onclick: record("click"),
+      onClick: record("ignored"),
+      oninput: record("input"),
+      onInput: record("ignored"),
+    });
+  });
+
+  const ui = render(() => h("div", null, ...rows));
+
+  try {
+    await ui.dispatch("span:last-child", new Event("click"));
+    await ui.dispatch("span:nth-child(2)", new Event("input"));
+    expect(calls).toEqual(["11:click", "1:input"]);
+  } finally {
+    ui.unmount();
+  }
 });

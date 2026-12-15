@@ -78,11 +78,14 @@ Name messages for their cause (`ClickedSave`, `GotUser`). Build them with `Msg.c
 
 ## View with `h`
 
-`view` takes Ilha's `h` plus the component helpers, and the current model. `h.props` reads the props; `h.send(...)` returns an event handler — pass a message, or a mapper from the handler argument to a message, where returning `undefined` sends nothing; `h.isRunning(command)` is reactive and flips the view while that command runs; `h.lazy(...)` memoizes pure rows.
+`view` takes Ilha's `h` and the current model. Use these helpers in your view:
+
+- Read the component's props with `h.props`.
+- Pass a message to `h.send(...)` to create an event handler. You can also pass a function that maps the event to a message. Return `undefined` to send nothing.
+- Read `h.isRunning(command)` to update the view when a command starts or stops.
+- Use `h.lazy(...)` to reuse a pure row between renders.
 
 ## Memoize rows with `h.lazy`
-
-Pass a pure builder and its arguments to `h.lazy` to reuse a row's VNode across renders. On a hit, Ilha skips the builder and can skip patching a static subtree. The cache keys on the builder and its first argument with `Map`, and compares the remaining arguments with `Object.is`. Each render drops unused entries and builders.
 
 ```tsx twoslash
 import { Schema } from "effect";
@@ -122,7 +125,13 @@ export const List = defineComponent({
 });
 ```
 
-Keep the builder pure: derive its view from its arguments and `h.props`, with no side effects. Do not call `h.isRunning` or read other reactive or mutable state inside the builder; a cache hit does not rerun it, so those reads go stale. Changing props clears the cache. Use a stable first argument per item, such as its id or an immutable row object. Only the first call for a given builder and first argument in each render uses the cache. Later calls with the same key run the builder without replacing the cached result.
+Selecting a row changes `active` for that row and the previously selected row. For unchanged rows, Ilha reuses the VNode and can skip patching a static subtree.
+
+Keep the builder pure. Derive its view from its arguments and `h.props`. Read reactive values such as `h.isRunning(command)` outside the builder and pass them as arguments. Otherwise, a cache hit skips the read and the view can go stale.
+
+The cache uses the builder and its first argument as `Map` keys. Use a stable first argument per item, such as its id or an immutable row object. Ilha compares the remaining arguments with `Object.is`. Only the first call for a key in each render uses the cache. Later calls run the builder without replacing the cached result.
+
+Changing props clears the cache. Each render drops unused entries and builders.
 
 ## Children
 

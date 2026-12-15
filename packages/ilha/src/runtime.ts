@@ -57,7 +57,8 @@ export interface FiberLocal {
   renderCallback?: () => void;
   /** Counts the renders this fiber started; see `updateRenderDeps`. */
   renderGen?: number;
-  trackRestore?: () => void;
+  /** Shared by handles from non-overlapping renders of this fiber. */
+  readScope?: { deps?: Set<Atom.Atom<unknown>> };
   propsBox?: { current: PropBag };
   parent?: FiberLocal;
   contexts?: Map<symbol, Atom.Atom<unknown>>;
@@ -108,6 +109,11 @@ export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.renderDeps = undefined;
   fiber.renderCallback = undefined;
 
+  if (fiber.readScope) {
+    fiber.readScope.deps = undefined;
+    fiber.readScope = undefined;
+  }
+
   for (const slot of fiber.watchSlots ?? []) {
     slot?.dispose();
   }
@@ -137,7 +143,6 @@ export const closeFiber = (fiber: FiberLocal): void => {
   }
 
   fiber.closed = true;
-  fiber.trackRestore?.();
   fiber.handleError = undefined;
   clearFiberView(fiber);
   Effect.runFork(Scope.close(fiber.scope, Exit.void));

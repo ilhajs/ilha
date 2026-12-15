@@ -178,12 +178,50 @@ const resolveLazyBucket = <F>(cache: LazyCache, fn: F): LazyBucket => {
   return bucket;
 };
 
-// The renderer consumes an iterator on first paint. Cache its values rather
-// than replaying an exhausted iterator on the next render.
-const reusableView = (view: View): View =>
-  isObject(view) && "next" in view && Symbol.iterator in view
-    ? [...view]
-    : view;
+const isVNode = (view: View): view is Extract<View, { readonly $$ilha: 1 }> =>
+  isObject(view) &&
+  Object.getOwnPropertyDescriptor(view, "$$ilha")?.value === 1;
+
+const materializeChildren = (children: readonly View[]): View[] | undefined => {
+  let out: View[] | undefined;
+
+  for (let i = 0; i < children.length; i += 1) {
+    const child = children[i];
+    const next = reusableView(child);
+
+    if (!out && next !== child) {
+      out = children.slice(0, i);
+    }
+
+    out?.push(next);
+  }
+
+  return out;
+};
+
+// The renderer consumes an iterator on first paint. Cache its values, and
+// those of nested iterators in arrays and VNode children, rather than
+// replaying an exhausted iterator on the next render. Unaffected VNodes keep
+// their identity so Ilha can still skip unchanged static subtrees.
+const reusableView = (view: View): View => {
+  if (Array.isArray(view)) {
+    return materializeChildren(view) ?? view;
+  }
+
+  if (isVNode(view)) {
+    const children = materializeChildren(view.children);
+
+    return children === undefined ? view : { ...view, children };
+  }
+
+  if (isObject(view) && "next" in view && Symbol.iterator in view) {
+    const items = [...view];
+
+    return materializeChildren(items) ?? items;
+  }
+
+  return view;
+};
 
 const runLazy = <Props, Msg, Args extends readonly unknown[]>(
   target: LazyBucket,
@@ -214,6 +252,16 @@ const runLazy = <Props, Msg, Args extends readonly unknown[]>(
   }
 
   const view = reusableView(fn(viewH, ...args));
+  // A recursive builder may have populated this key while building its
+  // outer view. Keep the outer result, but count the key only once.
+  const nested = target.map.get(key);
+
+  if (nested) {
+    storeLazyEntry(nested, args, view);
+
+    return view;
+  }
+
   target.usedInRound += 1;
 
   const created: LazyEntry = {
@@ -524,34 +572,33 @@ export const defineComponent = <
       const incomingProps = callOptions?.props;
       const onEmit = callOptions?.onEmit;
 
-      const propsState = atom.lazy(
-        () => {
-          const raw = incomingProps === undefined ? {} : { ...incomingProps };
+      const incomingRaw =
+        incomingProps === undefined ? undefined : { ...incomingProps };
 
-          return {
-            onEmit,
-            props: decodeProps(raw),
-            raw: incomingProps === undefined ? undefined : raw,
-          };
-        },
+      const propsState = atom.lazy(
+        () => ({
+          onEmit,
+          props: decodeProps(incomingRaw ?? {}),
+          raw: incomingRaw,
+        }),
         { snapshot: false }
       );
 
       const known = untrack(() => propsState());
 
-      // Compare against the stored copy so an in-place mutation still counts,
-      // without allocating a new props copy when nothing changed.
+      // Compare against fresh snapshots: Effect's Equal caches equality by
+      // object identity, which would reuse stale results for a mutated bag.
       const propsChanged = !Equal.equals(
         known.raw ?? EMPTY_PROPS,
-        incomingProps ?? EMPTY_PROPS
+        incomingRaw ?? EMPTY_PROPS
       );
 
       if (propsChanged) {
-        const raw = incomingProps === undefined ? {} : { ...incomingProps };
+        const raw = incomingRaw ?? {};
         propsState.set({
           onEmit,
           props: decodeProps(raw),
-          raw: incomingProps === undefined ? undefined : raw,
+          raw: incomingRaw,
         });
       } else if (known.onEmit !== onEmit) {
         propsState.set({ onEmit, props: known.props, raw: known.raw });
@@ -1071,6 +1118,8 @@ export const defineComponent = <
       const model = state();
       const { props } = untrack(() => propsState());
 
+      inst.setProps(props, propsChanged);
+
       if (hasSubscriptions) {
         const subs = impl.subscriptions?.(model, props) ?? [];
         const seen = new Set<string>();
@@ -1088,7 +1137,6 @@ export const defineComponent = <
         combo.set({ model, props, subs });
       }
 
-      inst.setProps(props, propsChanged);
       const { lazyCache } = inst;
       lazyCache.round += 1;
 

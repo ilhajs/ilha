@@ -69,21 +69,7 @@ export const isInstruction = <T>(x: T): x is T & Instruction<unknown> =>
 export const isAtomHandle = <T>(x: T): x is T & AtomHandle<unknown> =>
   hasBrand(x, "$$atom");
 
-interface TrackFrame {
-  fiber: FiberLocal;
-  get: <A>(atom: Atom.Atom<A>) => A;
-}
-
-// Render frames whose atom reads subscribe their fiber. `tracking` is false
-// inside `untrack`.
-const frames: TrackFrame[] = [];
-let tracking = false;
-
-/** Test seam: drop render frames a failed test left open. */
-export const resetRenderTracking = (): void => {
-  frames.length = 0;
-  tracking = false;
-};
+let tracking = true;
 
 /** Read atoms inside `fn` without subscribing the active render. Sync only. */
 export const untrack = <A>(fn: () => A): A => {
@@ -95,25 +81,6 @@ export const untrack = <A>(fn: () => A): A => {
   } finally {
     tracking = prev;
   }
-};
-
-const readTracked = <A>(atom: Atom.Atom<A>, registry: AtomRegistry): A => {
-  if (!tracking) {
-    return registry.get(atom);
-  }
-
-  // Another root (a nested `renderToString`, a sibling async render) may have
-  // pushed its own frame above this fiber's, so match the frame by fiber.
-  // After an `await`, the fiber stack is empty: the pending frame (kept open
-  // by withTrackGetRun) is then the render context, so post-await reads stay
-  // reactive.
-  const active = getActiveFiber();
-
-  const frame = active
-    ? frames.findLast((f) => f.fiber === active)
-    : frames.at(-1);
-
-  return frame ? frame.get(atom) : registry.get(atom);
 };
 
 /** Reset per-render slot cursors; warn when the primitive count drifts. */
@@ -141,53 +108,34 @@ export const withTrackGetRun = <A>(
 ): void => {
   const deps = new Set<Atom.Atom<unknown>>();
 
-  const frame: TrackFrame = {
-    fiber,
-    get: (a) => {
-      deps.add(a);
+  // A suspended render still holds its own handles. Detach their read
+  // scope on supersession, but reuse the underlying state slots.
+  if (fiber.readScope?.deps) {
+    fiber.readScope.deps = undefined;
+    fiber.readScope = undefined;
+    fiber.primitiveHandles = undefined;
+  }
 
-      return fiber.registry.get(a);
-    },
-  };
-
-  const restore = (): void => {
-    if (fiber.trackRestore === restore) {
-      // The newest render for this fiber settled (or the fiber closed): drop
-      // every frame it left behind, including superseded async renders.
-      for (let i = frames.length - 1; i >= 0; i -= 1) {
-        if (frames[i]?.fiber === fiber) {
-          frames.splice(i, 1);
-        }
-      }
-
-      fiber.trackRestore = undefined;
-    } else {
-      const index = frames.lastIndexOf(frame);
-
-      if (index !== -1) {
-        frames.splice(index, 1);
-      }
-    }
-
-    tracking = frames.length > 0;
-  };
-
-  frames.push(frame);
-  tracking = true;
-  fiber.trackRestore = restore;
+  fiber.readScope ??= {};
+  const scope = fiber.readScope;
+  scope.deps = deps;
 
   const done = (value: A): void => {
-    restore();
+    scope.deps = undefined;
     onOk({ deps, value });
   };
 
   const failed = <F>(failure: F): void => {
-    restore();
+    scope.deps = undefined;
     onErr(toError(failure));
   };
 
+  const previous = tracking;
+  tracking = true;
+
   try {
     const result = withFiber(fiber, fn);
+    tracking = previous;
 
     if (result instanceof Promise) {
       // Reads in post-await continuations still land in `deps`: the frame
@@ -208,6 +156,7 @@ export const withTrackGetRun = <A>(
 
     done(result);
   } catch (error) {
+    tracking = previous;
     failed(error);
   }
 };
@@ -294,21 +243,30 @@ export const wrapHandle = <A, W = A>(
   atom: Atom.Writable<A, W> | Atom.Atom<A>,
   fiber: FiberLocal
 ): AtomHandle<A, W> => {
-  const { registry } = fiber;
+  const { registry, readScope } = fiber;
 
-  const guard = (): void => {
+  const guard = (): FiberLocal | undefined => {
     const active = getActiveFiber();
 
     if (active && active.registry !== registry) {
       throw ilhaError("ILHA003");
     }
+
+    return active;
   };
 
   return Object.assign(
     () => {
-      guard();
+      const active = guard();
 
-      return readTracked(atom, registry);
+      if (tracking) {
+        // Synchronous children may read a parent's handle. After await the
+        // stack is empty: only the scope that created this handle can own it.
+        const scope = active ? active.readScope : readScope;
+        scope?.deps?.add(atom);
+      }
+
+      return registry.get(atom);
     },
     {
       $$atom: 1 as const,

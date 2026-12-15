@@ -381,6 +381,39 @@ test("rerenders restore controlled DOM state but preserve an uncontrolled disclo
   }
 });
 
+test("moving an atom into an editable sibling keeps the live host and subscription", async () => {
+  const ui = render(() => {
+    const inside = atom(false);
+    const label = atom("before");
+    const editor = <div contenteditable="true">{inside() ? label : null}</div>;
+
+    return (
+      <section>
+        <button type="button" onclick={() => inside.set(true)}>
+          move
+        </button>
+        <button type="button" onclick={() => label.set("after")}>
+          edit
+        </button>
+        {inside() ? [editor] : [editor, label]}
+      </section>
+    );
+  });
+
+  try {
+    await ui.settled();
+    const host = ui.query("section > span");
+    expect(host?.textContent).toBe("before");
+    await ui.click("button:first-child");
+    expect(ui.query("[contenteditable] > span")).toBe(host);
+    await ui.click("button:nth-child(2)");
+    expect(ui.query("[contenteditable]")?.textContent).toBe("after");
+    expect(ui.errors).toEqual([]);
+  } finally {
+    ui.unmount();
+  }
+});
+
 test("a rejected URL clears the previous link and empty raw output keeps its position", async () => {
   const props = { href: "#ok" };
 
@@ -410,6 +443,130 @@ test("a rejected URL clears the previous link and empty raw output keeps its pos
     expect(ui.query("a")).toBe(link);
     expect(link?.hasAttribute("href")).toBe(false);
     expect(ui.text()).toBe("changebeforeafter");
+  } finally {
+    ui.unmount();
+  }
+});
+
+test("removing preserve children restores edited text and empty slots", async () => {
+  const ui = render(() => {
+    const tick = atom(0);
+
+    return (
+      <div>
+        <button type="button" onclick={() => tick.update((n) => n + 1)}>
+          tick
+        </button>
+        <section>
+          <b>original</b>
+          <i>{tick() < 0 ? "shown" : null}</i>
+        </section>
+      </div>
+    );
+  });
+
+  try {
+    await ui.settled();
+    const section = ui.query("section");
+    const bold = ui.query("b");
+    const italic = ui.query("i");
+
+    if (!section || !bold || !italic) {
+      throw new Error("Missing preserved nodes");
+    }
+
+    section.dataset.morphPreserve = "children";
+    bold.textContent = "edited";
+    italic.textContent = "stray";
+    await ui.click("button");
+    expect(bold.textContent).toBe("edited");
+    expect(italic.textContent).toBe("stray");
+
+    delete section.dataset.morphPreserve;
+    await ui.click("button");
+    expect(ui.query("b")).toBe(bold);
+    expect(ui.query("i")).toBe(italic);
+    expect(bold.textContent).toBe("original");
+    expect(italic.textContent).toBe("");
+  } finally {
+    ui.unmount();
+  }
+});
+
+test("textarea child text replaces a previous value default", async () => {
+  const ui = render(() => {
+    const child = atom(false);
+
+    return (
+      <div>
+        <button type="button" onclick={() => child.set(true)}>
+          child
+        </button>
+        {child() ? <textarea>new</textarea> : <textarea value="old" />}
+      </div>
+    );
+  });
+
+  try {
+    await ui.settled();
+    const box = ui.query<HTMLTextAreaElement>("textarea");
+
+    if (!box) {
+      throw new Error("Missing textarea");
+    }
+
+    expect(box.value).toBe("old");
+    await ui.click("button");
+    expect(ui.query("textarea")).toBe(box);
+    expect(box.value).toBe("new");
+    expect(box.textContent).toBe("new");
+  } finally {
+    ui.unmount();
+  }
+});
+
+test("explicit and atom-bound textarea values beat fallback children", async () => {
+  const ui = render(() => {
+    const step = atom(0);
+    const bound = atom("first");
+
+    return (
+      <div>
+        <button
+          type="button"
+          onclick={() => {
+            step.update((n) => n + 1);
+            bound.set("second");
+          }}
+        >
+          change
+        </button>
+        <textarea id="explicit" value={step() === 0 ? "a" : "b"}>
+          fallback
+        </textarea>
+        <textarea id="bound" value={bound}>
+          bound fallback
+        </textarea>
+      </div>
+    );
+  });
+
+  try {
+    await ui.settled();
+    const explicit = ui.query<HTMLTextAreaElement>("#explicit");
+    const bound = ui.query<HTMLTextAreaElement>("#bound");
+
+    if (!explicit || !bound) {
+      throw new Error("Missing textareas");
+    }
+
+    expect(explicit.value).toBe("a");
+    expect(bound.value).toBe("first");
+    await ui.click("button");
+    expect(ui.query("#explicit")).toBe(explicit);
+    expect(ui.query("#bound")).toBe(bound);
+    expect(explicit.value).toBe("b");
+    expect(bound.value).toBe("second");
   } finally {
     ui.unmount();
   }
