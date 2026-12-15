@@ -10,7 +10,7 @@ import * as Scope from "effect/Scope";
 import { ilhaError } from "./diagnostics.ts";
 import { errorView, noop, toError } from "./shared.ts";
 import type { SnapshotValue } from "./snapshot.ts";
-import type { IlhaRuntime, PropBag, View } from "./types.ts";
+import type { AtomHandle, IlhaRuntime, PropBag, View } from "./types.ts";
 import type { WatchSlot } from "./watch.ts";
 
 /** A disposable a paint leaves behind: a child fiber, subscription, or ref. */
@@ -58,7 +58,10 @@ export interface FiberLocal {
   /** Counts the renders this fiber started; see `updateRenderDeps`. */
   renderGen?: number;
   /** Shared by handles from non-overlapping renders of this fiber. */
-  readScope?: { deps?: Set<Atom.Atom<unknown>> };
+  readScope?: {
+    deps?: Set<Atom.Atom<unknown>>;
+    passed?: WeakMap<AtomHandle<unknown>, AtomHandle<unknown>>;
+  };
   propsBox?: { current: PropBag };
   parent?: FiberLocal;
   contexts?: Map<symbol, Atom.Atom<unknown>>;

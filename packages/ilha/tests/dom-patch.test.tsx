@@ -525,6 +525,51 @@ test("textarea child text replaces a previous value default", async () => {
   }
 });
 
+test("an empty uncontrolled textarea keeps edits but drops the previous default before child text", async () => {
+  const fields = [
+    <textarea value="old" />,
+    <textarea />,
+    <textarea>new</textarea>,
+  ];
+
+  const ui = render(() => {
+    const step = atom(0);
+
+    return (
+      <div>
+        <button type="button" onclick={() => step.update((n) => n + 1)}>
+          next
+        </button>
+        {fields[step()]}
+      </div>
+    );
+  });
+
+  try {
+    await ui.settled();
+    const box = ui.query<HTMLTextAreaElement>("textarea");
+
+    if (!box) {
+      throw new Error("Missing textarea");
+    }
+
+    expect(box.value).toBe("old");
+    box.value = "edited";
+    await ui.click("button");
+    expect(ui.query("textarea")).toBe(box);
+    expect(box.value).toBe("edited");
+    expect(box.defaultValue).toBe("");
+
+    await ui.click("button");
+    expect(ui.query("textarea")).toBe(box);
+    expect(box.value).toBe("new");
+    expect(box.defaultValue).toBe("new");
+    expect(box.textContent).toBe("new");
+  } finally {
+    ui.unmount();
+  }
+});
+
 test("explicit and atom-bound textarea values beat fallback children", async () => {
   const ui = render(() => {
     const step = atom(0);

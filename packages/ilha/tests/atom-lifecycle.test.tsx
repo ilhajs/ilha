@@ -6,6 +6,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { updateRenderDeps } from "../src/atom.ts";
 import { ErrorBoundary, atom, h, mount } from "../src/index.ts";
+import type { AtomHandle } from "../src/index.ts";
 import { closeFiber, makeFiber, makeRuntime } from "../src/runtime.ts";
 
 const shell = (): HTMLElement => {
@@ -208,6 +209,114 @@ test("an async render superseded by newer props is ignored on settle", async () 
 
   unmount();
   el.remove();
+});
+
+test("only the async child reading a passed handle after await subscribes", async () => {
+  let parents = 0;
+  let readers = 0;
+  let siblings = 0;
+  let set: ((value: number) => void) | undefined;
+
+  const Child = async ({ count }: { count: AtomHandle<number> }) => {
+    readers += 1;
+    await Promise.resolve();
+
+    return (
+      <button type="button" onclick={() => count.update((n) => n + 1)}>
+        {count()}
+      </button>
+    );
+  };
+
+  const Sibling = async ({ count }: { count: AtomHandle<number> }) => {
+    siblings += 1;
+    await Promise.resolve();
+
+    return (
+      <button type="button" onclick={() => count.set(0)}>
+        reset
+      </button>
+    );
+  };
+
+  const el = shell();
+
+  const unmount = mount(el, () => {
+    parents += 1;
+    const count = atom(0);
+    ({ set } = count);
+
+    return [<Child count={count} />, <Sibling count={count} />];
+  });
+
+  try {
+    await until(() => el.textContent === "0reset");
+    set?.(1);
+    await until(() => el.textContent === "1reset");
+    el.querySelector("button")?.click();
+    await until(() => el.textContent === "2reset");
+    expect([parents, readers, siblings]).toEqual([1, 3, 1]);
+  } finally {
+    unmount();
+    el.remove();
+  }
+});
+
+test("superseded child reads do not subscribe a pending replacement to a stale prop", async () => {
+  const stale = Promise.withResolvers<true>();
+  const fresh = Promise.withResolvers<true>();
+  let renders = 0;
+  let replace: (() => void) | undefined;
+  let editOld: (() => void) | undefined;
+  let editNew: (() => void) | undefined;
+
+  const Child = async ({
+    children,
+    latest,
+  }: {
+    children: AtomHandle<number>[];
+    latest: boolean;
+  }) => {
+    renders += 1;
+    await (latest ? fresh : stale).promise;
+
+    return <p>{children[0]?.()}</p>;
+  };
+
+  const el = shell();
+
+  const unmount = mount(el, () => {
+    const latest = atom(false);
+    const old = atom(0);
+    const current = atom(1);
+    replace = () => latest.set(true);
+    editOld = () => old.set(9);
+    editNew = () => current.set(2);
+
+    return (
+      <Child key="same" latest={latest()}>
+        {[latest() ? current : old]}
+      </Child>
+    );
+  });
+
+  try {
+    await until(() => renders === 1);
+    replace?.();
+    await until(() => renders === 2);
+    stale.resolve(true);
+    await nextTask();
+    fresh.resolve(true);
+    await until(() => el.textContent === "1");
+    editOld?.();
+    await nextTask();
+    expect(renders).toBe(2);
+    editNew?.();
+    await until(() => el.textContent === "2");
+  } finally {
+    unmount();
+    el.remove();
+  }
 });
 
 for (const staleFirst of [true, false]) {

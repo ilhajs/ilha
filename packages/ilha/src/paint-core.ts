@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { isAtomHandle } from "./atom.ts";
+import { isAtomHandle, scopeAtomProps } from "./atom.ts";
 import { ilhaWarn } from "./diagnostics.ts";
 import { eventTypeFromProp } from "./events.ts";
 import { closeFiber, makeFiber } from "./runtime.ts";
@@ -154,7 +154,7 @@ const rerunHole = (
   hole.propsBox ??= { current: props };
   const box = hole.propsBox;
   box.current = props;
-  runSetup(hole, () => run(box.current));
+  runSetup(hole, () => run(scopeAtomProps(hole, box.current)));
 };
 
 // SAFETY: a hole fiber's root is the host element `openHole` created.

@@ -10,12 +10,14 @@ import * as Stream from "effect/Stream";
 import { ilhaError, ilhaWarn } from "./diagnostics.ts";
 import type { FiberLocal } from "./runtime.ts";
 import { getActiveFiber, getFiber, withFiber } from "./runtime.ts";
-import { hasBrand, toError } from "./shared.ts";
+import { hasBrand, isFunction, toError } from "./shared.ts";
 import type {
   AtomHandle,
   AtomLazyOptions,
   AtomOptions,
   Instruction,
+  PropBag,
+  PropValue,
 } from "./types.ts";
 
 /** Wrap an effect as a `yield*`-able, awaitable instruction bound to the active fiber. */
@@ -238,6 +240,82 @@ export const updateRenderDeps = (
   };
 };
 
+// A prop can outlive the parent's render. Give each receiving scope its own
+// callable, but keep the original writes, registry checks and underlying atom.
+const scopedHandle = (
+  fiber: FiberLocal,
+  handle: AtomHandle<unknown>
+): AtomHandle<unknown> => {
+  // Called inside withTrackGetRun, after superseded scopes have been detached.
+  const scope = fiber.readScope;
+
+  if (!scope) {
+    return handle;
+  }
+
+  scope.passed ??= new WeakMap();
+  const cached = scope.passed.get(handle);
+
+  if (cached) {
+    return cached;
+  }
+
+  const bound = Object.assign(() => {
+    if (!tracking || getActiveFiber()) {
+      return handle();
+    }
+
+    scope.deps?.add(handle.atom);
+
+    // A forwarded handle must not also subscribe its creator or intermediaries.
+    return untrack(handle);
+  }, handle);
+
+  scope.passed.set(handle, bound);
+
+  return bound;
+};
+
+/** Keep raw props for keyed comparisons; bind only the handles the child receives. */
+export const scopeAtomProps = (fiber: FiberLocal, props: PropBag): PropBag => {
+  let bound: Record<string, PropValue> | undefined;
+
+  for (const key in props) {
+    if (!Object.hasOwn(props, key)) {
+      continue;
+    }
+
+    const value = props[key];
+
+    if (isFunction(value) && isAtomHandle(value)) {
+      bound ??= { ...props };
+      bound[key] = scopedHandle(fiber, value);
+    }
+  }
+
+  const { children } = props;
+
+  if (Array.isArray(children)) {
+    let copy: PropValue[] | undefined;
+
+    for (let i = 0; i < children.length; i += 1) {
+      const child: PropValue = children[i];
+
+      if (isFunction(child) && isAtomHandle(child)) {
+        copy ??= [...children];
+        copy[i] = scopedHandle(fiber, child);
+      }
+    }
+
+    if (copy) {
+      bound ??= { ...props };
+      bound.children = copy;
+    }
+  }
+
+  return bound ?? props;
+};
+
 /** Callable handle over `atom` that reads through the active render's tracking. */
 export const wrapHandle = <A, W = A>(
   atom: Atom.Writable<A, W> | Atom.Atom<A>,
@@ -260,8 +338,8 @@ export const wrapHandle = <A, W = A>(
       const active = guard();
 
       if (tracking) {
-        // Synchronous children may read a parent's handle. After await the
-        // stack is empty: only the scope that created this handle can own it.
+        // Synchronous reads belong to the active render. After await use
+        // the captured scope; passed handles bind the receiving scope above.
         const scope = active ? active.readScope : readScope;
         scope?.deps?.add(atom);
       }

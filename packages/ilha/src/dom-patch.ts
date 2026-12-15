@@ -1118,7 +1118,7 @@ const patchTextarea = (
     return;
   }
 
-  if (hasExplicitValue(prev.vnode) && next.children.length > 0) {
+  if (hasExplicitValue(prev.vnode)) {
     // defaultValue created a text node outside the mounted child list.
     prev.text = el.defaultValue;
   }

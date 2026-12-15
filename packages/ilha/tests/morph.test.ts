@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { atom, h } from "../src/index.ts";
 import { morphInner } from "../src/morph.ts";
-import { render } from "../src/test.ts";
+import { render, renderHtml } from "../src/test.ts";
 
 test("keyed morph moves node and keeps identity", () => {
   const from = document.createElement("ul");
@@ -109,6 +109,39 @@ test("morph keyed skip, type mismatch, extra nodes", () => {
   morphInner(from, to);
   expect(from.children.length).toBe(3);
   expect(from.querySelector('[data-ilha-key="a"]')).toBe(a);
+});
+
+const keyedSelect = (keys: string[], value: string) =>
+  h(
+    "select",
+    { value },
+    keys.map((key) => h("option", { key, value: key }, key))
+  );
+
+test("hydration applies the controlled selection when all option keys change", async () => {
+  const container = document.createElement("div");
+  container.innerHTML = await renderHtml(() => keyedSelect(["a", "b"], "a"));
+  let pickFirst: (() => void) | undefined;
+
+  const ui = render(
+    () => {
+      const choice = atom("d");
+      pickFirst = () => choice.set("c");
+
+      return keyedSelect(["c", "d"], choice());
+    },
+    { container, hydrate: true }
+  );
+
+  const selected = () =>
+    ui.queryAll<HTMLOptionElement>("option").map((o) => o.selected);
+
+  await ui.settled();
+  expect(selected()).toEqual([false, true]);
+  pickFirst?.();
+  await ui.settled();
+  expect(selected()).toEqual([true, false]);
+  ui.unmount();
 });
 
 test("morph select keeps live selected when attr unchanged", () => {

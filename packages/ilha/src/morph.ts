@@ -440,6 +440,22 @@ const morphSelect = (from: HTMLSelectElement, to: HTMLSelectElement): void => {
     controlledBy.value.has(to) ||
     [...to.options].some((o) => controlledBy.selected.has(o));
 
+  if (controlled) {
+    // Moving keyed options into `from` drains the live `to.options` collection.
+    const selected = Array.from(to.options, (o) => o.selected);
+    tree.morphChildren(from, to);
+
+    for (const [i, want] of selected.entries()) {
+      const option = from.options[i];
+
+      if (option.selected !== want) {
+        option.selected = want;
+      }
+    }
+
+    return;
+  }
+
   const before = new Map(
     [...from.options].map((o) => [o, [o.hasAttribute("selected"), o.selected]])
   );
@@ -447,21 +463,15 @@ const morphSelect = (from: HTMLSelectElement, to: HTMLSelectElement): void => {
   tree.morphChildren(from, to);
   const options = [...from.options];
 
-  // The morph mirrors the option list, so indexes line up. A controlled
-  // render's selection wins; otherwise changed `selected` attributes win,
-  // and failing those the user's selection survives.
+  // Changed `selected` attributes win; otherwise keep the user's selection.
   const attrsChanged = options.some(
     (o) => o.hasAttribute("selected") !== (before.get(o)?.[0] ?? false)
   );
 
-  for (const [i, o] of options.entries()) {
-    let want = before.get(o)?.[1] ?? o.selected;
-
-    if (controlled) {
-      want = to.options[i]?.selected ?? false;
-    } else if (attrsChanged) {
-      want = o.hasAttribute("selected");
-    }
+  for (const o of options) {
+    const want = attrsChanged
+      ? o.hasAttribute("selected")
+      : (before.get(o)?.[1] ?? o.selected);
 
     if (o.selected !== want) {
       o.selected = want;
