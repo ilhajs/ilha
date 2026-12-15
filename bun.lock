@@ -48,7 +48,7 @@
       "version": "0.4.5",
       "devDependencies": {
         "astro": "^7.4.13",
-        "ilha": "0.17.2",
+        "ilha": "0.17.3",
       },
       "peerDependencies": {
         "astro": "^7.3.5",
@@ -62,9 +62,9 @@
         "devframe": "^1.4.0",
       },
       "devDependencies": {
-        "@ilha/model": "^0.2.1",
+        "@ilha/model": "^0.2.2",
         "effect": "^4.1.6",
-        "ilha": "^0.17.2",
+        "ilha": "^0.17.3",
       },
       "peerDependencies": {
         "@ilha/model": ">=0.1.1",
@@ -77,7 +77,7 @@
     },
     "packages/ilha": {
       "name": "ilha",
-      "version": "0.17.2",
+      "version": "0.17.3",
       "devDependencies": {
         "effect": "^4.1.6",
       },
@@ -87,11 +87,11 @@
     },
     "packages/model": {
       "name": "@ilha/model",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "effect": "^4.1.6",
-        "ilha": "^0.17.2",
+        "ilha": "^0.17.3",
       },
       "peerDependencies": {
         "effect": "^4.1.4",
@@ -106,7 +106,7 @@
         "@types/bun": "^1.4.5",
         "@ui-sdk/core": "0.1.0-beta.24",
         "effect": "^4.1.6",
-        "ilha": "^0.17.2",
+        "ilha": "^0.17.3",
       },
       "peerDependencies": {
         "@ui-sdk/core": "0.1.0-beta.24",
@@ -118,7 +118,7 @@
       "name": "@ilha/void",
       "version": "0.1.9",
       "devDependencies": {
-        "ilha": "^0.17.2",
+        "ilha": "^0.17.3",
         "vite": "^8.4.0",
         "void": "^1.12.0",
       },
@@ -134,7 +134,7 @@
       "dependencies": {
         "effect": "^4.1.6",
         "hono": "^4.13.23",
-        "ilha": "^0.17.2",
+        "ilha": "^0.17.3",
       },
       "devDependencies": {
         "@ilha/void": "^0.1.9",

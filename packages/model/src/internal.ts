@@ -85,7 +85,7 @@ export const quietStream = <A>(cause: Cause.Cause<never>): Stream.Stream<A> =>
       );
 
 /** Whether `value` is a non-null object. */
-const isObject = <T>(value: T): value is T & object =>
+export const isObject = <T>(value: T): value is T & object =>
   typeof value === "object" && value !== null;
 
 const isUpdater = <T>(

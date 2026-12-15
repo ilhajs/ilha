@@ -10,7 +10,7 @@ import * as Scope from "effect/Scope";
 import { ilhaError } from "./diagnostics.ts";
 import { errorView, noop, toError } from "./shared.ts";
 import type { SnapshotValue } from "./snapshot.ts";
-import type { IlhaRuntime, PropBag, View } from "./types.ts";
+import type { AtomHandle, IlhaRuntime, PropBag, View } from "./types.ts";
 import type { WatchSlot } from "./watch.ts";
 
 /** A disposable a paint leaves behind: a child fiber, subscription, or ref. */
@@ -36,6 +36,8 @@ export interface FiberLocal {
   inFlight: boolean;
   closed: boolean;
   hydrate?: boolean;
+  wasHydrated?: boolean;
+  mounted?: unknown[];
   keyedHoles?: Map<string, FiberLocal>;
   /** Counts this fiber's paints. */
   gen?: number;
@@ -43,6 +45,7 @@ export interface FiberLocal {
   seen?: number;
   primitiveI?: number;
   primitives?: Atom.Atom<unknown>[];
+  primitiveHandles?: unknown[];
   /** Releases for the state atoms this fiber keeps in the registry. */
   primitiveHolds?: (() => void)[];
   watchI?: number;
@@ -50,9 +53,15 @@ export interface FiberLocal {
   componentFrame?: ComponentFrame;
   componentType?: unknown;
   renderSub?: () => void;
-  /** Counts the renders this fiber started; see `subscribeRenderDeps`. */
+  renderDeps?: Set<Atom.Atom<unknown>>;
+  renderCallback?: () => void;
+  /** Counts the renders this fiber started; see `updateRenderDeps`. */
   renderGen?: number;
-  trackRestore?: () => void;
+  /** Shared by handles from non-overlapping renders of this fiber. */
+  readScope?: {
+    deps?: Set<Atom.Atom<unknown>>;
+    passed?: WeakMap<AtomHandle<unknown>, AtomHandle<unknown>>;
+  };
   propsBox?: { current: PropBag };
   parent?: FiberLocal;
   contexts?: Map<symbol, Atom.Atom<unknown>>;
@@ -100,6 +109,13 @@ export const withFiber = <A>(fiber: FiberLocal, fn: () => A): A => {
 export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.renderSub?.();
   fiber.renderSub = undefined;
+  fiber.renderDeps = undefined;
+  fiber.renderCallback = undefined;
+
+  if (fiber.readScope) {
+    fiber.readScope.deps = undefined;
+    fiber.readScope = undefined;
+  }
 
   for (const slot of fiber.watchSlots ?? []) {
     slot?.dispose();
@@ -116,9 +132,11 @@ export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.watchSlots = [];
   fiber.watchI = 0;
   fiber.primitives = undefined;
+  fiber.primitiveHandles = undefined;
   fiber.primitiveI = 0;
   fiber.primitiveHolds = undefined;
   fiber.keyedHoles = undefined;
+  fiber.mounted = undefined;
   fiber.holes = [];
 };
 
@@ -128,7 +146,6 @@ export const closeFiber = (fiber: FiberLocal): void => {
   }
 
   fiber.closed = true;
-  fiber.trackRestore?.();
   fiber.handleError = undefined;
   clearFiberView(fiber);
   Effect.runFork(Scope.close(fiber.scope, Exit.void));

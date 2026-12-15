@@ -3,10 +3,11 @@ import { describe, expect, it } from "bun:test";
 
 import { Effect, Schema } from "effect";
 import * as Stream from "effect/Stream";
-import { renderToString } from "ilha";
+import { atom, renderToString } from "ilha";
 import { render } from "ilha/test";
 
 import { defineComponent, Subscription } from "./index";
+import type { Helper } from "./index";
 
 // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
 const Msg = Schema.TaggedUnion({
@@ -247,6 +248,74 @@ describe("subscriptions", () => {
     await Bun.sleep(50);
     expect(runsA).toBe(1);
     expect(ui.errors).toEqual([]);
+    ui.unmount();
+  });
+
+  it("commits props and clears the lazy cache before validation throws", async () => {
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    const FixMsg = Schema.TaggedUnion({ Fix: {} });
+
+    // oxlint-disable-next-line eslint/no-redeclare -- intentional const+type pair
+    type FixMsg = typeof FixMsg.Type;
+
+    let recover: (() => void) | undefined;
+    const Dup = Subscription.make("dup-check", Stream.never);
+    const labels: string[] = [];
+
+    const buildLabel = (h: Helper<{ readonly label: string }, FixMsg>) => {
+      labels.push(h.props.label);
+
+      return <b>{h.props.label}</b>;
+    };
+
+    const Throwing = defineComponent({
+      message: FixMsg,
+      model: Schema.Struct({ phase: Schema.Number }),
+      name: "ThrowThenRecover",
+      props: Schema.Struct({ label: Schema.String }),
+    }).make({
+      init: () => ({ phase: 0 }),
+      subscriptions: (model, props) =>
+        props.label === "b" && model.phase === 0 ? [Dup, Dup] : [Dup],
+      update: {
+        Fix: ($) => $.evolve({ phase: (phase) => phase + 1 }),
+      },
+      view: (h, model) => {
+        recover = h.send(FixMsg.cases.Fix.make({}));
+
+        return (
+          <div>
+            {h.lazy(buildLabel)}
+            <output>{model.phase}</output>
+          </div>
+        );
+      },
+    });
+
+    const ui = render(() => {
+      const label = atom("a");
+
+      return (
+        <div>
+          <Throwing props={{ label: label() }} />
+          <button onclick={() => label.set("b")}>rename</button>
+        </div>
+      );
+    });
+
+    await ui.settled();
+    expect(ui.query("b")?.textContent).toBe("a");
+    expect(labels).toEqual(["a"]);
+
+    await ui.click("button");
+    expect(ui.errors).toHaveLength(1);
+    expect(String(ui.errors[0]?.message)).toMatch(/duplicate subscription/u);
+
+    recover?.();
+    await ui.settled();
+    expect(ui.query("b")?.textContent).toBe("b");
+    expect(ui.query("output")?.textContent).toBe("1");
+    expect(labels).toEqual(["a", "b"]);
     ui.unmount();
   });
 });

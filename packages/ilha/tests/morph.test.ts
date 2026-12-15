@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 
+import { atom, h } from "../src/index.ts";
 import { morphInner } from "../src/morph.ts";
+import { render, renderHtml } from "../src/test.ts";
 
 test("keyed morph moves node and keeps identity", () => {
   const from = document.createElement("ul");
@@ -109,6 +111,39 @@ test("morph keyed skip, type mismatch, extra nodes", () => {
   expect(from.querySelector('[data-ilha-key="a"]')).toBe(a);
 });
 
+const keyedSelect = (keys: string[], value: string) =>
+  h(
+    "select",
+    { value },
+    keys.map((key) => h("option", { key, value: key }, key))
+  );
+
+test("hydration applies the controlled selection when all option keys change", async () => {
+  const container = document.createElement("div");
+  container.innerHTML = await renderHtml(() => keyedSelect(["a", "b"], "a"));
+  let pickFirst: (() => void) | undefined;
+
+  const ui = render(
+    () => {
+      const choice = atom("d");
+      pickFirst = () => choice.set("c");
+
+      return keyedSelect(["c", "d"], choice());
+    },
+    { container, hydrate: true }
+  );
+
+  const selected = () =>
+    ui.queryAll<HTMLOptionElement>("option").map((o) => o.selected);
+
+  await ui.settled();
+  expect(selected()).toEqual([false, true]);
+  pickFirst?.();
+  await ui.settled();
+  expect(selected()).toEqual([true, false]);
+  ui.unmount();
+});
+
 test("morph select keeps live selected when attr unchanged", () => {
   const from = document.createElement("div");
   const sel = document.createElement("select");
@@ -150,3 +185,90 @@ test("morph applies an explicit open from the render", () => {
   morphInner(from, to);
   expect(from.querySelector("details")?.hasAttribute("open")).toBe(true);
 });
+
+test("keyed morph with disjoint keys replaces DOM nodes instead of patching in place", () => {
+  const from = document.createElement("tbody");
+  const r1 = document.createElement("tr");
+  r1.dataset.ilhaKey = "1";
+  const r2 = document.createElement("tr");
+  r2.dataset.ilhaKey = "2";
+  from.append(r1, r2);
+
+  const to = document.createElement("tbody");
+  const r3 = document.createElement("tr");
+  r3.dataset.ilhaKey = "3";
+  const r4 = document.createElement("tr");
+  r4.dataset.ilhaKey = "4";
+  to.append(r3, r4);
+
+  morphInner(from, to);
+  expect(from.children.length).toBe(2);
+  expect(from.children[0]).toBe(r3);
+  expect(from.children[1]).toBe(r4);
+  expect(from.children[0]).not.toBe(r1);
+  expect(from.children[1]).not.toBe(r2);
+});
+
+const Child = () => h("input", { id: "child" });
+
+for (const nested of [false, true]) {
+  test(`hydrated keyed morph moves the connected host before cleanup (nested: ${nested})`, async () => {
+    let move: (() => void) | undefined;
+
+    const ui = render(
+      () => {
+        const wrapped = atom(false);
+        move = () => wrapped.set(true);
+        const child = h(Child, null);
+
+        if (wrapped()) {
+          return h("article", { key: "new" }, child);
+        }
+
+        return nested
+          ? h("aside", { key: "old" }, child)
+          : [child, h("aside", { key: "old" })];
+      },
+      { ssr: true }
+    );
+
+    // happy-dom lacks the native state-preserving move. Record whether
+    // the browser would still be able to move the connected host.
+    const original = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      "moveBefore"
+    );
+
+    const moves: Node[] = [];
+
+    try {
+      await ui.settled();
+      const input = ui.query("input");
+      const host = input?.parentElement;
+      Object.defineProperty(Element.prototype, "moveBefore", {
+        configurable: true,
+        value(this: Element, node: Node, ref: Node | null) {
+          if (node.isConnected) {
+            moves.push(node);
+          }
+
+          this.insertBefore(node, ref);
+        },
+      });
+
+      move?.();
+      await ui.settled();
+      expect(ui.query("article input")).toBe(input);
+      expect(ui.query("aside")).toBeNull();
+      expect(moves).toContain(host);
+    } finally {
+      if (original) {
+        Object.defineProperty(Element.prototype, "moveBefore", original);
+      } else {
+        Reflect.deleteProperty(Element.prototype, "moveBefore");
+      }
+
+      ui.unmount();
+    }
+  });
+}

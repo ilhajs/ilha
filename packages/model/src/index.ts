@@ -5,7 +5,7 @@ export * as Subscription from "./subscription";
 
 export { defineComponent } from "./component";
 
-export type { ModelComponent, Step } from "./component";
+export type { Helper, ModelComponent, Step } from "./component";
 
 export type { Issued } from "./command";
 

@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 
-import { isAtomHandle } from "./atom.ts";
+import { isAtomHandle, scopeAtomProps } from "./atom.ts";
 import { ilhaWarn } from "./diagnostics.ts";
 import { eventTypeFromProp } from "./events.ts";
 import { closeFiber, makeFiber } from "./runtime.ts";
@@ -88,6 +88,17 @@ export interface Painter<Node> {
   materialize: (view: View, fiber: FiberLocal) => Node[];
 }
 
+/**
+ * What a host's direct patch needs: materialization and the painter's ref
+ * queue. One instance per painter, so a paint allocates only the refs it
+ * queues.
+ */
+export interface PaintContext<Node> {
+  materialize: Painter<Node>["materialize"];
+  /** Run `fn` once the outermost paint commits, after kept holes close. */
+  queueRef: (fn: () => void) => void;
+}
+
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MATHML_NS = "http://www.w3.org/1998/Math/MathML";
 
@@ -143,7 +154,7 @@ const rerunHole = (
   hole.propsBox ??= { current: props };
   const box = hole.propsBox;
   box.current = props;
-  runSetup(hole, () => run(box.current));
+  runSetup(hole, () => run(scopeAtomProps(hole, box.current)));
 };
 
 // SAFETY: a hole fiber's root is the host element `openHole` created.
@@ -167,6 +178,7 @@ const isSkippedPropKey = (k: string): boolean =>
   k === "ref" ||
   k.toLowerCase() === "srcdoc" ||
   eventTypeFromProp(k) !== undefined ||
+  /^on.{3}/iu.test(k) ||
   /^on[A-Z]/u.test(k);
 
 /**
@@ -174,7 +186,8 @@ const isSkippedPropKey = (k: string): boolean =>
  * materialization, holes, and keyed reconciliation.
  */
 export const createPainter = <Node, El extends PaintEl<Node> & Node>(
-  ops: PaintOps<Node, El>
+  ops: PaintOps<Node, El>,
+  patch?: (fiber: FiberLocal, view: View, ctx: PaintContext<Node>) => void
 ): Painter<Node> => {
   const {
     committed = (el: El) => el,
@@ -192,6 +205,14 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
   // that is in the document rather than a scratch copy the morph discards.
   let depth = 0;
   const pendingRefs: (() => void)[] = [];
+
+  // Shared with direct patching; allocated once, not per paint.
+  const direct: PaintContext<Node> = {
+    materialize: (view, fiber) => self.materialize(view, fiber),
+    queueRef: (run) => {
+      pendingRefs.push(run);
+    },
+  };
 
   const setFormControl =
     ops.setFormControl ??
@@ -316,7 +337,9 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
   const reuse = (fiber: FiberLocal, hole: FiberLocal): Node => {
     hole.seen = fiber.gen;
 
-    return reuseNode(hostOf<El>(hole));
+    const host = hostOf<El>(hole);
+
+    return patch && !fiber.wasHydrated ? host : reuseNode(host);
   };
 
   const materializeAtom = (
@@ -329,7 +352,8 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
         h.fiber &&
         !h.fiber.closed &&
         h.fiber.seen !== fiber.gen &&
-        hostOf<El>(h.fiber).isConnected !== false
+        ((patch && !fiber.wasHydrated) ||
+          hostOf<El>(h.fiber).isConnected !== false)
     )?.fiber;
 
     if (found) {
@@ -551,8 +575,25 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
       const hydrate = fiber.hydrate === true;
       fiber.hydrate = false;
 
-      // A list of keyed components reorders the reused rows in place.
-      if (
+      if (hydrate && patch) {
+        // This fiber owns pre-existing nodes. Fresh child fibers still patch
+        // directly, including those opened by the hydration pass itself.
+        fiber.wasHydrated = true;
+      }
+
+      if (patch && !fiber.wasHydrated) {
+        const refStart = pendingRefs.length;
+
+        try {
+          patch(fiber, view, direct);
+        } catch (error) {
+          // A partial patch may already have removed nodes referenced by
+          // the old records. Start the error paint from the actual root.
+          fiber.mounted = undefined;
+          pendingRefs.length = refStart;
+          throw error;
+        }
+      } else if (
         Array.isArray(view) &&
         view.length > 0 &&
         view.every((v) => isVNode(v) && isFunction(v.type) && hasKey(v))

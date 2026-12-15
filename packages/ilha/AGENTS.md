@@ -1,4 +1,4 @@
-# ilha 0.17.2 — agent guide
+# ilha 0.17.3 — agent guide
 
 Generated from `src/index.ts` by `scripts/agent-docs.ts`. Do not edit by hand.
 

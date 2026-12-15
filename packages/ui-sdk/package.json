@@ -380,7 +380,7 @@
     "@types/bun": "^1.4.5",
     "@ui-sdk/core": "0.1.0-beta.24",
     "effect": "^4.1.6",
-    "ilha": "^0.17.2"
+    "ilha": "^0.17.3"
   },
   "peerDependencies": {
     "@ui-sdk/core": "0.1.0-beta.24",

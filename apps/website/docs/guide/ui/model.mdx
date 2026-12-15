@@ -78,7 +78,60 @@ Name messages for their cause (`ClickedSave`, `GotUser`). Build them with `Msg.c
 
 ## View with `h`
 
-`view` takes Ilha's `h` plus three helpers, and the current model. `h.props` reads the props; `h.send(...)` returns an event handler — pass a message, or a mapper from the handler argument to a message, where returning `undefined` sends nothing; `h.isRunning(command)` is reactive and flips the view while that command runs.
+`view` takes Ilha's `h` and the current model. Use these helpers in your view:
+
+- Read the component's props with `h.props`.
+- Pass a message to `h.send(...)` to create an event handler. You can also pass a function that maps the event to a message. Return `undefined` to send nothing.
+- Read `h.isRunning(command)` to update the view when a command starts or stops.
+- Use `h.lazy(...)` to reuse a pure row between renders.
+
+## Memoize rows with `h.lazy`
+
+```tsx twoslash
+import { Schema } from "effect";
+import { defineComponent } from "@ilha/model";
+import type { Helper } from "@ilha/model";
+
+const ListMsg = Schema.TaggedUnion({ Clicked: { id: Schema.Number } });
+const RowSchema = Schema.Struct({ id: Schema.Number, label: Schema.String });
+type Row = typeof RowSchema.Type;
+type ListH = Helper<unknown, typeof ListMsg.Type>;
+
+const rowView = (h: ListH, row: Row, active: boolean) => (
+  <li key={row.id} class={active ? "active" : ""}>
+    <button onclick={h.send(ListMsg.cases.Clicked.make({ id: row.id }))}>
+      {row.label}
+    </button>
+  </li>
+);
+
+export const List = defineComponent({
+  name: "List",
+  model: Schema.Struct({
+    rows: Schema.Array(RowSchema),
+    selected: Schema.Number,
+  }),
+  message: ListMsg,
+}).make({
+  init: () => ({ rows: [{ id: 1, label: "First" }], selected: 0 }),
+  update: {
+    Clicked: ($, { id }) => $.evolve({ selected: id }),
+  },
+  view: (h, model) => (
+    <ul>
+      {model.rows.map((row) => h.lazy(rowView, row, row.id === model.selected))}
+    </ul>
+  ),
+});
+```
+
+Selecting a row changes `active` for that row and the previously selected row. For unchanged rows, Ilha reuses the VNode and can skip patching a static subtree.
+
+Keep the builder pure. Derive its view from its arguments and `h.props`. Read reactive values such as `h.isRunning(command)` outside the builder and pass them as arguments. Otherwise, a cache hit skips the read and the view can go stale.
+
+The cache uses the builder and its first argument as `Map` keys. Use a stable first argument per item, such as its id or an immutable row object. Ilha compares the remaining arguments with `Object.is`. Only the first call for a key in each render uses the cache. Later calls run the builder without replacing the cached result.
+
+Changing props clears the cache. Each render drops unused entries and builders.
 
 ## Children
 

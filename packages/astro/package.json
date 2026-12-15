@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "astro": "^7.4.13",
-    "ilha": "0.17.2"
+    "ilha": "0.17.3"
   },
   "peerDependencies": {
     "astro": "^7.3.5",

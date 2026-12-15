@@ -10,12 +10,14 @@ import * as Stream from "effect/Stream";
 import { ilhaError, ilhaWarn } from "./diagnostics.ts";
 import type { FiberLocal } from "./runtime.ts";
 import { getActiveFiber, getFiber, withFiber } from "./runtime.ts";
-import { hasBrand, toError } from "./shared.ts";
+import { hasBrand, isFunction, toError } from "./shared.ts";
 import type {
   AtomHandle,
   AtomLazyOptions,
   AtomOptions,
   Instruction,
+  PropBag,
+  PropValue,
 } from "./types.ts";
 
 /** Wrap an effect as a `yield*`-able, awaitable instruction bound to the active fiber. */
@@ -69,21 +71,7 @@ export const isInstruction = <T>(x: T): x is T & Instruction<unknown> =>
 export const isAtomHandle = <T>(x: T): x is T & AtomHandle<unknown> =>
   hasBrand(x, "$$atom");
 
-interface TrackFrame {
-  fiber: FiberLocal;
-  get: <A>(atom: Atom.Atom<A>) => A;
-}
-
-// Render frames whose atom reads subscribe their fiber. `tracking` is false
-// inside `untrack`.
-const frames: TrackFrame[] = [];
-let tracking = false;
-
-/** Test seam: drop render frames a failed test left open. */
-export const resetRenderTracking = (): void => {
-  frames.length = 0;
-  tracking = false;
-};
+let tracking = true;
 
 /** Read atoms inside `fn` without subscribing the active render. Sync only. */
 export const untrack = <A>(fn: () => A): A => {
@@ -95,25 +83,6 @@ export const untrack = <A>(fn: () => A): A => {
   } finally {
     tracking = prev;
   }
-};
-
-const readTracked = <A>(atom: Atom.Atom<A>, registry: AtomRegistry): A => {
-  if (!tracking) {
-    return registry.get(atom);
-  }
-
-  // Another root (a nested `renderToString`, a sibling async render) may have
-  // pushed its own frame above this fiber's, so match the frame by fiber.
-  // After an `await`, the fiber stack is empty: the pending frame (kept open
-  // by withTrackGetRun) is then the render context, so post-await reads stay
-  // reactive.
-  const active = getActiveFiber();
-
-  const frame = active
-    ? frames.findLast((f) => f.fiber === active)
-    : frames.at(-1);
-
-  return frame ? frame.get(atom) : registry.get(atom);
 };
 
 /** Reset per-render slot cursors; warn when the primitive count drifts. */
@@ -141,56 +110,44 @@ export const withTrackGetRun = <A>(
 ): void => {
   const deps = new Set<Atom.Atom<unknown>>();
 
-  const frame: TrackFrame = {
-    fiber,
-    get: (a) => {
-      deps.add(a);
+  // A suspended render still holds its own handles. Detach their read
+  // scope on supersession, but reuse the underlying state slots.
+  if (fiber.readScope?.deps) {
+    fiber.readScope.deps = undefined;
+    fiber.readScope = undefined;
+    fiber.primitiveHandles = undefined;
+  }
 
-      return fiber.registry.get(a);
-    },
-  };
-
-  const restore = (): void => {
-    if (fiber.trackRestore !== restore) {
-      return;
-    }
-
-    frames.splice(frames.lastIndexOf(frame), 1);
-    tracking = frames.length > 0;
-    fiber.trackRestore = undefined;
-  };
-
-  frames.push(frame);
-  tracking = true;
-  fiber.trackRestore = restore;
+  fiber.readScope ??= {};
+  const scope = fiber.readScope;
+  scope.deps = deps;
 
   const done = (value: A): void => {
-    restore();
+    scope.deps = undefined;
     onOk({ deps, value });
   };
 
   const failed = <F>(failure: F): void => {
-    restore();
+    scope.deps = undefined;
     onErr(toError(failure));
   };
 
+  const previous = tracking;
+  tracking = true;
+
   try {
     const result = withFiber(fiber, fn);
+    tracking = previous;
 
     if (result instanceof Promise) {
       // Reads in post-await continuations still land in `deps`: the frame
-      // stays open until the render settles.
+      // stays open until the render settles. Callers decide what stale or
+      // closed fibers should do (and still release their pending work).
       const settle = async (): Promise<void> => {
         try {
-          const value = await result;
-
-          if (!fiber.closed) {
-            done(value);
-          }
+          done(await result);
         } catch (error) {
-          if (!fiber.closed) {
-            failed(error);
-          }
+          failed(error);
         }
       };
 
@@ -201,32 +158,73 @@ export const withTrackGetRun = <A>(
 
     done(result);
   } catch (error) {
+    tracking = previous;
     failed(error);
   }
 };
 
+const sameDepSet = (
+  prev: Set<Atom.Atom<unknown>> | undefined,
+  next: Set<Atom.Atom<unknown>>
+): boolean => {
+  if (!prev || prev.size !== next.size) {
+    return false;
+  }
+
+  for (const dep of next) {
+    if (!prev.has(dep)) {
+      return false;
+    }
+  }
+
+  return true;
+};
+
 /** Rerun `run` once per microtask when any of `deps` changes. */
-export const subscribeRenderDeps = (
+export const updateRenderDeps = (
   fiber: FiberLocal,
   deps: Set<Atom.Atom<unknown>>,
   run: () => void
-): (() => void) => {
+): void => {
+  fiber.renderCallback = run;
+
+  if (fiber.renderSub && sameDepSet(fiber.renderDeps, deps)) {
+    return;
+  }
+
+  fiber.renderSub?.();
+  fiber.renderSub = undefined;
+  fiber.renderDeps = deps;
+
+  if (deps.size === 0) {
+    return;
+  }
+
   let scheduled = false;
+  let scheduledGen: number | undefined;
 
   const schedule = (): void => {
-    if (scheduled) {
+    const gen = fiber.renderGen;
+
+    // Queue one callback per render generation. A parent rerender between a
+    // change and its microtask bumps renderGen; a later change must queue its
+    // own microtask instead of being swallowed by the stale one.
+    if (scheduled && scheduledGen === gen) {
       return;
     }
 
     scheduled = true;
-    const seen = fiber.renderGen;
+    scheduledGen = gen;
     fiber.runtime.later(() => {
-      scheduled = false;
+      if (scheduled && scheduledGen === gen) {
+        scheduled = false;
+        scheduledGen = undefined;
+      }
 
       // A render that started after the change already read the new value,
       // for example the parent rerunning this component with new props.
-      if (fiber.renderGen === seen) {
-        run();
+      if (fiber.renderGen === gen) {
+        fiber.renderCallback?.();
       }
     });
   };
@@ -235,11 +233,87 @@ export const subscribeRenderDeps = (
     fiber.registry.subscribe(dep, schedule)
   );
 
-  return () => {
+  fiber.renderSub = () => {
     for (const unsub of unsubs) {
       unsub();
     }
   };
+};
+
+// A prop can outlive the parent's render. Give each receiving scope its own
+// callable, but keep the original writes, registry checks and underlying atom.
+const scopedHandle = (
+  fiber: FiberLocal,
+  handle: AtomHandle<unknown>
+): AtomHandle<unknown> => {
+  // Called inside withTrackGetRun, after superseded scopes have been detached.
+  const scope = fiber.readScope;
+
+  if (!scope) {
+    return handle;
+  }
+
+  scope.passed ??= new WeakMap();
+  const cached = scope.passed.get(handle);
+
+  if (cached) {
+    return cached;
+  }
+
+  const bound = Object.assign(() => {
+    if (!tracking || getActiveFiber()) {
+      return handle();
+    }
+
+    scope.deps?.add(handle.atom);
+
+    // A forwarded handle must not also subscribe its creator or intermediaries.
+    return untrack(handle);
+  }, handle);
+
+  scope.passed.set(handle, bound);
+
+  return bound;
+};
+
+/** Keep raw props for keyed comparisons; bind only the handles the child receives. */
+export const scopeAtomProps = (fiber: FiberLocal, props: PropBag): PropBag => {
+  let bound: Record<string, PropValue> | undefined;
+
+  for (const key in props) {
+    if (!Object.hasOwn(props, key)) {
+      continue;
+    }
+
+    const value = props[key];
+
+    if (isFunction(value) && isAtomHandle(value)) {
+      bound ??= { ...props };
+      bound[key] = scopedHandle(fiber, value);
+    }
+  }
+
+  const { children } = props;
+
+  if (Array.isArray(children)) {
+    let copy: PropValue[] | undefined;
+
+    for (let i = 0; i < children.length; i += 1) {
+      const child: PropValue = children[i];
+
+      if (isFunction(child) && isAtomHandle(child)) {
+        copy ??= [...children];
+        copy[i] = scopedHandle(fiber, child);
+      }
+    }
+
+    if (copy) {
+      bound ??= { ...props };
+      bound.children = copy;
+    }
+  }
+
+  return bound ?? props;
 };
 
 /** Callable handle over `atom` that reads through the active render's tracking. */
@@ -247,21 +321,30 @@ export const wrapHandle = <A, W = A>(
   atom: Atom.Writable<A, W> | Atom.Atom<A>,
   fiber: FiberLocal
 ): AtomHandle<A, W> => {
-  const { registry } = fiber;
+  const { registry, readScope } = fiber;
 
-  const guard = (): void => {
+  const guard = (): FiberLocal | undefined => {
     const active = getActiveFiber();
 
     if (active && active.registry !== registry) {
       throw ilhaError("ILHA003");
     }
+
+    return active;
   };
 
   return Object.assign(
     () => {
-      guard();
+      const active = guard();
 
-      return readTracked(atom, registry);
+      if (tracking) {
+        // Synchronous reads belong to the active render. After await use
+        // the captured scope; passed handles bind the receiving scope above.
+        const scope = active ? active.readScope : readScope;
+        scope?.deps?.add(atom);
+      }
+
+      return registry.get(atom);
     },
     {
       $$atom: 1 as const,
@@ -301,6 +384,15 @@ const useSlot = <A>(
   const i = fiber.primitiveI ?? 0;
   fiber.primitiveI = i + 1;
   fiber.primitives ??= [];
+  fiber.primitiveHandles ??= [];
+  // SAFETY: slots are per-fiber and ordered, so the stored atom and handle
+  // were created by the same primitive call site with the same A.
+  const cached = fiber.primitiveHandles[i] as AtomHandle<A> | undefined;
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
   // SAFETY: slots are per-fiber and ordered, so the stored atom was created
   // by the same primitive call site with the same A.
   let a = fiber.primitives[i] as Atom.Atom<A> | undefined;
@@ -336,7 +428,10 @@ const useSlot = <A>(
     }
   }
 
-  return wrapHandle(a, fiber);
+  const handle = wrapHandle(a, fiber);
+  fiber.primitiveHandles[i] = handle;
+
+  return handle;
 };
 
 /**
