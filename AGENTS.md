@@ -6,22 +6,27 @@
 - It is a Bun monorepo containing six packages (`ilha`, `@ilha/model`, `@ilha/ui-sdk`, `@ilha/void`, `@ilha/astro`, `@ilha/devtools`), one documentation app (`apps/website`), and scaffolding templates (`templates/`).
 - The core package (`packages/ilha`) implements islands as function components with order-based reactive primitives: signal-based reactivity, SSR rendering, DOM hydration, and a JSX runtime — no virtual DOM, no compiler.
 - `@ilha/void` integrates Ilha with Void: it renders and hydrates Void pages, layouts, forms, and islands. Void owns routing, loaders, actions, and deployment.
-- The documentation site (`apps/website`) is built with Blume, Ilha, and Areia. It prerenders to static HTML and is deployed to Vercel.
+- The documentation site (`apps/website`) is built with Blume, Ilha, and Areia. It prerenders to static HTML and is deployed to GitHub Pages.
 
 ## Build and run
 
-- Install dependencies using the project's package manager:  
-  `bun add <dependency-name>`
-- Run checks before finishing any change:
+- The root library keeps Bun for its runtime, package manager, and tests. Website tooling uses Vite+ (`vp`) on the same `bun.lock` workspace. Install the global CLI once with `curl -fsSL https://vite.plus | bash`; project-local `node_modules/.bin/vp` also works after install.
+- Install dependencies with `vp install` (it delegates to Bun based on `bun.lock`). Add root dependencies with `bun add <dependency-name>` and website dependencies with `vp add --filter website <dependency-name>`.
+- Run root library checks before finishing any change:
   - Lint and format check: `bun run check`
   - Apply lint and format fixes: `bun run fix`
   - Tests: `bun run test`
+- Run website checks before finishing website changes (same Ultracite presets, configured in `apps/website/vite.config.ts`):
+  - Check format, lint, and docs validation: `vp run --filter website check`
+  - Apply format and lint fixes: `vp -C apps/website check --fix`
+  - Format only: `vp -C apps/website fmt`
+  - Build docs: `vp run --filter website build`
 - Build all packages in dependency order:  
   `bun run build`  
   (builds `ilha` first, then all `@ilha/*` packages)
 - Run the docs site locally:  
-  `cd apps/website && bun run dev`
-- Do not change the Bun runtime.
+  `vp run --filter website dev`
+- Do not change the Bun runtime or replace Blume.
 
 ## Monorepo structure and conventions
 
@@ -76,7 +81,7 @@ Docs live in `apps/website/docs/**/*.mdx` (guides under `guide/`, tutorials unde
 - **Be direct, cut filler.** Drop "simply," "just," "in order to," "it's worth noting that." No "powerful," "blazing fast," "seamless."
 - **Show, then explain.** Lead with a minimal, runnable code example, then describe what it does. Examples must be type-correct and copy-pasteable.
 - **Destructure callback contexts in examples.** Prefer `({ signal }) =>`, `({ host, hydrated }) =>`, and `({ error, source }) =>` over named context parameters such as `(ctx) =>`. Destructure only the members the example uses.
-- **Every new feature updates the docs.** Add or revise the relevant guide page, then run `bun run fix` (oxfmt formats MDX). Build the site (`cd apps/website && bun run build`) to confirm the page prerenders without dead-link errors. Register MDX components in `apps/website/components.ts`. Put Preview demo source in a sibling `*.examples.ts` file when the sample contains PascalCase JSX tags.
+- **Every new feature updates the docs.** Add or revise the relevant guide page, then run `vp -C apps/website check --fix` (Vite+'s oxfmt formats MDX). Build the site (`vp run --filter website build`) to confirm the page prerenders without dead-link errors. Register MDX components in `apps/website/components.ts`. Put Preview demo source in a sibling `*.examples.ts` file when the sample contains PascalCase JSX tags.
 
 ## LLM exports
 
@@ -88,7 +93,7 @@ Each production docs build emits `dist/llms.txt`, `dist/llms-full.txt`, `dist/ag
 - Do not add Ilha wrappers around Effect Atom APIs (`Atom.map`, `Atom.transform`, `Atom.fn`). Document Effect usage with `handle.atom` instead.
 - Prefer destructured named option objects for internal helpers with more than two logical inputs. Preserve public positional APIs and required JSX runtime signatures.
 - If you are unsure how a change affects SSR serialization, hydration state restoration, nested island ownership, or the JSX runtime, ask for clarification rather than guessing.
-- If you introduce a new feature or change documented behavior, update the corresponding MDX guide and verify `bun run build` passes in `apps/website`.
+- If you introduce a new feature or change documented behavior, update the corresponding MDX guide and verify `vp run --filter website build` passes.
 
 # Ultracite Code Standards
 
@@ -96,9 +101,17 @@ This project uses **Ultracite**, a zero-config preset that enforces strict code 
 
 ## Quick Reference
 
+Root library (Bun):
+
 - **Format code**: `bun x ultracite fix`
 - **Check for issues**: `bun x ultracite check`
 - **Diagnose setup**: `bun x ultracite doctor`
+
+Website (Vite+ with the same Ultracite presets):
+
+- **Format code**: `vp -C apps/website fmt`
+- **Check issues**: `vp -C apps/website lint` / `vp -C apps/website fmt --check`
+- **Apply fixes**: `vp -C apps/website check --fix`
 
 Oxlint + Oxfmt (the underlying engine) provides robust linting and formatting. Most issues are automatically fixable.
 
@@ -215,4 +228,4 @@ Oxlint + Oxfmt's linter will catch most issues automatically. Focus your attenti
 
 ---
 
-Most formatting and common issues are automatically fixed by Oxlint + Oxfmt. Run `bun x ultracite fix` before committing to ensure compliance.
+Most formatting and common issues are automatically fixed by Oxlint + Oxfmt. Run `bun x ultracite fix` for root files, or `vp -C apps/website check --fix` for website files, before committing to ensure compliance.

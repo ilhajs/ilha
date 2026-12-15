@@ -157,6 +157,10 @@ if (post?.data?.date) {
         ))}
       </span>
     )}
-    {dateStr && <time class="text-muted-foreground text-sm">{dateStr}</time>}
+    {dateStr && (
+      <time class="text-muted-foreground ml-auto font-mono text-xs uppercase tracking-[0.08em]">
+        {dateStr}
+      </time>
+    )}
   </div>
 </div>

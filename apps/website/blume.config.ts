@@ -20,7 +20,7 @@ export default defineConfig({
   ],
   deployment: { site: "https://ilha.build" },
   description:
-    "Ilha is a tiny, Effect-based UI library for the islands architecture: function components, atoms, JSX, SSR, and hydration. One way to do each task, so people and AI agents write it the same way.",
+    "Render HTML on the server with Ilha and Effect. Send JavaScript only to interactive islands.",
   github: { dir: "apps/website", owner: "ilhajs", repo: "ilha" },
   integrations: [
     icon({ iconDir: path.join(HERE, "icons") }),
@@ -174,7 +174,9 @@ export default defineConfig({
     og: {
       enabled: true,
       logo: "/logo.svg",
-      titles: { "/": "Ilha - Build fast websites with islands" },
+      titles: {
+        "/": "Ilha — A TypeScript UI library for islands architecture",
+      },
     },
     robots: true,
     sitemap: true,

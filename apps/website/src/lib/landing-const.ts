@@ -10,7 +10,7 @@ export const DEFAULT_INSTALL_COMMAND =
   "npx giget@latest gh:ilhajs/ilha/templates/void my-app";
 
 export const META_DESCRIPTION =
-  "Ilha is a tiny, isomorphic UI library. Render function components to HTML on the server, then hydrate only the islands that need JavaScript. No virtual DOM, no compiler.";
+  "Render HTML on the server with Ilha and Effect. Send JavaScript only to interactive islands.";
 
 export const COUNTER_CODE = `import { atom, mount } from "ilha";
 

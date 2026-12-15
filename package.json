@@ -8,13 +8,14 @@
   "type": "module",
   "scripts": {
     "build": "bun run --filter ilha build && bun run --filter './packages/*' build",
-    "build:website": "bun run --filter website build",
+    "build:website": "vp run --filter website build",
+    "check:website": "vp run --filter website check",
     "cleanup": "bun run --parallel --filter '*' cleanup && rimraf node_modules",
-    "lint:docs": "bun run --filter website lint:docs",
+    "lint:docs": "vp run --filter website lint:docs",
     "prepare": "husky",
     "test": "bun run --parallel --filter './packages/*' test",
     "typecheck": "bun run --filter ilha --filter @ilha/model --filter @ilha/ui-sdk typecheck",
-    "typecheck:website": "bun run --filter website typecheck",
+    "typecheck:website": "vp run --filter website typecheck",
     "check": "ultracite check",
     "fix": "ultracite fix"
   },
@@ -27,7 +28,8 @@
     "rimraf": "^6.1.4",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
-    "ultracite": "8.3.1"
+    "ultracite": "8.3.1",
+    "vite-plus": "^1.10.0"
   },
   "patchedDependencies": {
     "blume@2.2.7": "patches/blume@2.2.7.patch"

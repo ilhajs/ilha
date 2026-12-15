@@ -5,7 +5,11 @@ import core from "ultracite/oxlint/core";
 
 export default defineConfig({
   extends: [antiSlop, astro, core],
-  ignorePatterns: core.ignorePatterns,
+  ignorePatterns: [
+    ...(core.ignorePatterns ?? []),
+    // Documentation site is a standalone Vite+ app checked by its own `vp check`.
+    "apps/website/**",
+  ],
   overrides: [
     {
       // Ported 1:1 from @ui-sdk/solid over @ui-sdk/core: preserve upstream

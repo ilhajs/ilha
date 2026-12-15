@@ -100,7 +100,7 @@ Other attributes pass through to the element. Modified clicks, `download` links,
 
 ### `useLink()` for child-combinator CSS
 
-Every component, `<Link>` included, paints into a `<span data-ilha-slot style="display:contents">` host. That wrapper breaks CSS that uses child combinators: daisyUI's menu styles `ul.menu > li > a`, but a `<Link>` renders `li > span > a`, so the link loses its styling. `useLink()` binds the same router navigation to a native `<a>`, which stays a direct child of its parent:
+Every component, `<Link>` included, paints into a `<span data-ilha-slot style="display:contents">` host. That wrapper breaks CSS that uses child combinators: a menu styles `ul.menu > li > a`, but a `<Link>` renders `li > span > a`, so the link loses its styling. `useLink()` binds the same router navigation to a native `<a>`, which stays a direct child of its parent:
 
 ```tsx
 import { useLink } from "@ilha/void";

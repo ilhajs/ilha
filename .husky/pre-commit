@@ -1,4 +1,5 @@
 bun run fix
+node_modules/.bin/vp run --filter website fmt
 bun run test
 git update-index --again
 # ultracite
