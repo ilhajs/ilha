@@ -51,10 +51,13 @@ const tiles = Array.from({ length: 9 }, (_, i) => {
 <style>
   .island-grid { display: block; width: 100%; max-width: 36rem; margin-inline: auto; }
   @media (prefers-reduced-motion: no-preference) {
-    .island-grid__float { animation: ilha-island-float 6s ease-in-out infinite; }
+    .island-grid__float {
+      will-change: transform;
+      animation: ilha-island-float 2.6s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
   }
   @keyframes ilha-island-float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-8px); }
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(0, -10px, 0); }
   }
 </style>
