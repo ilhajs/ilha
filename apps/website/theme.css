@@ -340,6 +340,25 @@ body {
   background: var(--nb-muted-foreground);
 }
 
+/* Agent prompts stay readable at phone widths and copy as plain text. */
+.prose pre.astro-code[data-language="text" i] {
+  border-inline-start: 3px solid var(--nb-primary);
+  background: color-mix(in oklab, var(--nb-primary) 5%, var(--nb-background));
+}
+
+.prose pre.astro-code[data-language="text" i]::before {
+  content: "Agent prompt";
+}
+
+.prose pre.astro-code[data-language="text" i] > code {
+  display: block;
+  width: auto;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.9375rem/1.6 var(--nb-font-sans);
+}
+
 /* ---- Shiki syntax colors (light/dark via Blume's data-theme) ---- */
 :root {
   --shj-bg: transparent;

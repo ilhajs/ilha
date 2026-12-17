@@ -3,6 +3,12 @@ title: Data fetching
 description: Share, dedupe, and refresh fetches with an Effect Cache and atoms.
 ---
 
+Copy this prompt to replace ad-hoc fetching with a shared Effect cache and atom:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/recipes/data-fetching.md. Replace the component's ad-hoc fetch with an Effect Cache read through atom(), including a refresh button that invalidates the key and refreshes the atom. Server-render initial data through props and cover loading, success, failure, and refresh in ilha/test.
+```
+
 Ilha has no fetch helper. You put an Effect [`Cache`](https://www.effect.website/docs/v4/api/effect/Cache) in a module and read it through an atom. Concurrent reads of one key share one request; later reads hit the cache until the entry expires.
 
 ```tsx twoslash

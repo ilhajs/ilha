@@ -3,6 +3,12 @@ title: Streams
 description: Paint Effect Streams of views, bridge atoms with Atom.toStream, and use when for per-emission generator bodies.
 ---
 
+Copy this prompt to add an interruptible live search panel:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/streams.md. Add a live search panel to the existing page: debounce the query with Atom.toStream, run each search in yield* when(...) so stale results are interrupted, and render the first result on the server. Test empty, slow, and replaced queries with ilha/test.
+```
+
 ## Streams
 
 Generator components can **yield** a `Stream` of views. Compose with Effect (`Stream.map`, `Stream.pipe`, …) — Ilha repaints on each emission. SSR takes the first value only; the client keeps listening after `mount`.

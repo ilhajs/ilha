@@ -7,7 +7,6 @@ import Preview from "../src/components/preview.astro";
 import { ProjectCreatorForm } from "../src/components/landing/landing";
 import { TideBoard } from "../src/components/landing/tide-board";
 import {
-  DEFAULT_INSTALL_COMMAND,
   ILHA_ASTRO_CODE,
   ILHA_CONTEXT_CODE,
   ILHA_VOID_CODE,
@@ -18,6 +17,7 @@ import {
   USEFUL_EXTRAS_CARD,
 } from "../src/lib/landing-const";
 import { playgroundUrl } from "../src/lib/playground";
+import { DEFAULT_PROMPT, TIDE_PROMPT } from "../src/lib/prompts";
 import "../src/styles/landing.css";
 import IslandGrid from "./_home/island-grid.astro";
 import { FEATURE_DOC_LINKS, HIGHLIGHTS, MENTAL_MODEL, TIDE_DEMO_CODE } from "./_home/home-const";
@@ -89,38 +89,58 @@ const outlineBadge = badge({ variant: "outline" });
               interaction ship JavaScript to the browser.
             </p>
 
-            <div class="home-actions">
-              <a href="/guide/getting-started/installation" class={btnPrimaryLg}>
-                Get started
-              </a>
-              <a href="#demo" class={btnOutlineLg}>
-                Try the demo
-              </a>
+            <div class="home-prompt">
+              <div class="home-prompt-top">
+                <p class="home-prompt-label">
+                  <span class="home-prompt-mark" aria-hidden="true"></span>
+                  Prompt for your coding agent
+                </p>
+                <p class="home-prompt-meta">
+                  <a href="/skill.md">skill.md</a>
+                  <a href="/llms.txt">llms.txt</a>
+                </p>
+              </div>
+              <p id="bookmark-prompt" class="home-prompt-text" data-copy-label>{DEFAULT_PROMPT}</p>
+              <div class="home-prompt-foot">
+                <button
+                  type="button"
+                  class={`${btnPrimaryLg} home-copy-prompt`}
+                  data-copy-command
+                  data-copy-source="bookmark-prompt"
+                >
+                  <svg
+                    class="home-copy-icon"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                  </svg>
+                  <span>Copy prompt</span>
+                  <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
+                </button>
+                <a href="/guide/getting-started/agents" class="home-prompt-guide">
+                  Read the agent guide <span aria-hidden="true">→</span>
+                </a>
+              </div>
             </div>
 
-            <button
-              type="button"
-              class="home-command"
-              data-copy-command
-              data-copy-value={DEFAULT_INSTALL_COMMAND}
-            >
-              <span class="home-command-prompt" aria-hidden="true">$</span>
-              <span class="home-command-label" data-copy-label>{DEFAULT_INSTALL_COMMAND}</span>
-              <svg
-                class="home-command-icon"
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <rect x="9" y="9" width="11" height="11" rx="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span class="sr-only">Copy install command</span>
-            </button>
+            <div class="home-hero-links">
+              <a href="#prompts" class="home-hero-link">
+                New project prompts <span aria-hidden="true">↓</span>
+              </a>
+              <a href="#demo" class="home-hero-link">
+                See a live island <span aria-hidden="true">↓</span>
+              </a>
+              <a href="/guide/getting-started/installation" class="home-hero-link">
+                Manual setup <span aria-hidden="true">→</span>
+              </a>
+            </div>
           </div>
 
           <div class="home-hero-art">
@@ -193,6 +213,39 @@ const outlineBadge = badge({ variant: "outline" });
                 <div class="home-demo-links">
                   <a href="/guide/ui/create" class="home-band-link">Build components →</a>
                   <a href="/reference/ilha" class="home-band-link">API reference →</a>
+                </div>
+              </div>
+
+              <div class="home-demo-prompt">
+                <div class="home-demo-prompt-head">
+                  <p class="home-demo-prompt-label">Build this board with your agent</p>
+                  <a href="/guide/getting-started/agents" class="home-band-link">
+                    Agent guide <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+                <p id="tide-prompt" class="home-demo-prompt-text" data-copy-label>{TIDE_PROMPT}</p>
+                <div class="home-demo-prompt-foot">
+                  <button
+                    type="button"
+                    class="home-demo-copy"
+                    data-copy-command
+                    data-copy-source="tide-prompt"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span>Copy tide prompt</span>
+                    <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
+                  </button>
                 </div>
               </div>
             </div>
@@ -446,7 +499,7 @@ const outlineBadge = badge({ variant: "outline" });
       </section>
 
       <!-- 07 — Start a project -->
-      <section class="home-start" aria-labelledby="home-start-title">
+      <section id="prompts" class="home-start" aria-labelledby="home-start-title">
         <div class="home-shell home-split">
           <div class="home-split-copy">
             <p class="home-kicker">
@@ -454,17 +507,18 @@ const outlineBadge = badge({ variant: "outline" });
               Start a project
             </p>
             <h2 id="home-start-title" class="home-section-title">
-              Scaffold a VICE project in one command.
+              Hand your agent the first prompt.
             </h2>
             <p class="home-lede">
-              Pick a template, name your project, and copy the create-vice command.
+              Choose a template, name the project, and copy a prompt that scaffolds it with
+              VICE, builds the first island, and checks the work.
             </p>
             <div class="home-inline-links">
-              <a href="/guide/getting-started/installation" class="home-text-link">
-                Installation guide →
+              <a href="/guide/getting-started/agents" class="home-text-link">
+                Agent guide →
               </a>
-              <a href="/guide/getting-started/introduction" class="home-text-link">
-                Introduction →
+              <a href="/guide/getting-started/installation" class="home-text-link">
+                Manual setup →
               </a>
               <a href="/guide/resources/showcase" class="home-text-link">Showcase →</a>
             </div>
@@ -474,7 +528,7 @@ const outlineBadge = badge({ variant: "outline" });
               <span class="landing-dot"></span>
               <span class="landing-dot"></span>
               <span class="landing-dot"></span>
-              <span class="landing-window-title font-mono">create-vice</span>
+              <span class="landing-window-title font-mono">agent prompt</span>
             </div>
             <div class="home-start-form">
               <ProjectCreatorForm client:load />
@@ -491,26 +545,23 @@ const outlineBadge = badge({ variant: "outline" });
             Ready to build?
           </p>
           <h2 id="home-close-title" class="home-section-title home-close-title">
-            Build your first component in five minutes.
+            Start with one island.
           </h2>
           <p class="home-lede">
-            Read the introduction, or follow the counter tutorial from <code>atom()</code> to events
-            to server rendering.
+            Pick a project, copy the prompt, and ask your agent to show what works before and after hydration.
           </p>
           <div class="home-actions">
-            <a href="/guide/getting-started/introduction" class={btnPrimaryLg}>
-              Read the introduction
-            </a>
-            <a href="/tutorial/counter/atom" class={btnOutlineLg}>
-              Build the counter
+            <a href="#prompts" class={btnPrimaryLg}>Choose a prompt</a>
+            <a href="/guide/getting-started/agents" class={btnOutlineLg}>
+              Read the agent guide
             </a>
           </div>
           <div class="home-close-links">
-            <a href="/guide/getting-started/installation" class="home-text-link">Installation</a>
+            <a href="/skill.md" class="home-text-link">skill.md</a>
+            <a href="/llms.txt" class="home-text-link">llms.txt</a>
+            <a href="/guide/getting-started/installation" class="home-text-link">Manual setup</a>
             <a href="/reference/ilha" class="home-text-link">API reference</a>
             <a href="/guide/ui/ui-sdk" class="home-text-link">UI SDK</a>
-            <a href="/guide/astro" class="home-text-link">Astro</a>
-            <a href="/guide/void" class="home-text-link">Void</a>
           </div>
         </div>
       </section>

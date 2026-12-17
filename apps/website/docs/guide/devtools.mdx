@@ -3,6 +3,12 @@ title: Devtools
 description: Inspect live islands from tests, a panel, or a coding agent with ilha/debug and @ilha/devtools.
 ---
 
+Copy this prompt to inspect an island in a test and wire the development panel:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/devtools.md. Add inspect() from ilha/debug to a test for the existing island, assert its atom state after a user interaction, and install @ilha/devtools only in development behind import.meta.env.DEV. Verify the panel opens at /__ilha-devtools/ and report the island tree you observed.
+```
+
 `ilha/debug` returns a JSON tree of every live island: component names, atom values, and child components. `@ilha/devtools` puts that tree in a panel and exposes it to browser agents.
 
 Both are for development. Your production bundle never includes them unless you import them.

@@ -5,6 +5,12 @@ description: Astro integration that renders and hydrates Ilha components as Astr
 
 `@ilha/astro` is an [Astro](https://astro.build) integration for Ilha. You register it once, then import any component into an `.astro` page and hydrate it with a [client directive](https://docs.astro.build/en/reference/directives-reference/#client-directives).
 
+Add it to an existing Astro site with this prompt, or scaffold a new site with the [website prompt](/guide/getting-started/agents#new-astro-site):
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/astro.md. Add @ilha/astro to this Astro site with the existing package manager. Register ilha() in astro.config, set jsxImportSource to ilha, and turn one existing static widget into a hydrated island with client:visible. Keep the surrounding page server-rendered, verify the HTML and keyboard behavior, and run the project checks.
+```
+
 It is a separate package from `ilha`. Add it when you build with Astro.
 
 ## Install

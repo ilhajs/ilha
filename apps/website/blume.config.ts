@@ -60,6 +60,7 @@ export default defineConfig({
         items: [
           {
             items: [
+              "/guide/getting-started/agents",
               "/guide/getting-started/introduction",
               "/guide/getting-started/installation",
               "/guide/getting-started/core-concepts",
@@ -155,7 +156,7 @@ export default defineConfig({
     ],
     tabs: [
       {
-        href: "/guide/getting-started/introduction",
+        href: "/guide/getting-started/agents",
         label: "Guide",
         path: "/guide",
       },

@@ -16,20 +16,16 @@ import {
   DEFAULT_PROJECT_NAME,
   VICE_BUILDER_URL,
 } from "../../lib/landing-const";
+import { starterPrompt } from "../../lib/prompts";
 
 const copyButton = button({ variant: "outline" });
 
-type TemplateName = "app" | "website";
-
-type PackageManager = "npm" | "bun";
+type TemplateName = "app" | "website" | "existing";
 
 const PROJECT_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{0,213}$/u;
 
 const isTemplateName = (value: string | null): value is TemplateName =>
-  value === "app" || value === "website";
-
-const isPackageManager = (value: string | null): value is PackageManager =>
-  value === "npm" || value === "bun";
+  value === "app" || value === "website" || value === "existing";
 
 const templateOptions = [
   { value: "app", label: "App", description: "Void, Ilha, Effect, D1, PWA" },
@@ -38,20 +34,22 @@ const templateOptions = [
     label: "Website",
     description: "Astro + @ilha/astro",
   },
-] as const;
-
-const packageManagerOptions = [
-  { value: "npm", label: "npm" },
-  { value: "bun", label: "Bun" },
+  {
+    value: "existing",
+    label: "Existing project",
+    description: "Add one island to a repository you already have",
+  },
 ] as const;
 
 export const ProjectCreatorForm = () => {
   const name = atom(DEFAULT_PROJECT_NAME);
   const template = atom<TemplateName>("app");
-  const packageManager = atom<PackageManager>("npm");
 
   const projectName = () => name().trim();
-  const validName = () => PROJECT_NAME_PATTERN.test(projectName());
+  const isNewProject = () => template() !== "existing";
+
+  const validName = () =>
+    !isNewProject() || PROJECT_NAME_PATTERN.test(projectName());
 
   const nameError = () => {
     if (!projectName()) {
@@ -61,142 +59,133 @@ export const ProjectCreatorForm = () => {
     return "Use lowercase letters, numbers, dots, hyphens, or underscores, starting with a letter or number (max 214 characters).";
   };
 
-  const command = () => {
+  const prompt = () => {
     if (!validName()) {
       return "";
     }
 
-    const pm = packageManager();
-    const separator = pm === "npm" ? " --" : "";
-
-    // A bare directory such as "add" or "list" would select a VICE subcommand.
-    return `${pm} create vice ./${projectName()}${separator} --template ${template()}`;
+    return template() === "existing"
+      ? starterPrompt("existing")
+      : starterPrompt(template(), projectName());
   };
 
   return (
     <div class="home-creator">
-      <div class={field()}>
-        <label class={fieldLabel()} for="project-name">
-          Project name
-        </label>
-        <Input
-          id="project-name"
-          name="name"
-          class={input({ invalid: !validName() })}
-          placeholder={DEFAULT_PROJECT_NAME}
-          value={name()}
-          aria-invalid={validName() ? "false" : "true"}
-          aria-describedby={
-            validName()
-              ? "project-name-description"
-              : "project-name-description project-name-error"
-          }
-          onValueChange={(value) => name.set(value)}
-        />
-        <p class={fieldDescription()} id="project-name-description">
-          Lowercase letters, numbers, dots, hyphens, or underscores.
-        </p>
-        {!validName() && (
-          <p class={fieldError()} id="project-name-error" role="alert">
-            {nameError()}
-          </p>
-        )}
-      </div>
-
-      <div class="home-creator-options">
+      {isNewProject() && (
         <div class={field()}>
-          <span class={fieldLabel()} id="template-label">
-            Template
-          </span>
-          <SegmentedControl
-            aria-labelledby="template-label"
-            class={segmentedControl({ fullWidth: true })}
-            value={template()}
-            onValueChange={(next) => {
-              if (isTemplateName(next)) {
-                template.set(next);
-              }
-            }}
-          >
-            {templateOptions.map((option) => (
-              <SegmentedControlItem
-                key={option.value}
-                value={option.value}
-                class={(state) =>
-                  segmentedControlItem({ checked: state.checked })
-                }
-              >
-                {option.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-          <p class={fieldDescription()} aria-live="polite">
-            {
-              templateOptions.find((option) => option.value === template())
-                ?.description
+          <label class={fieldLabel()} for="project-name">
+            Project name
+          </label>
+          <Input
+            id="project-name"
+            name="name"
+            class={input({ invalid: !validName() })}
+            placeholder={DEFAULT_PROJECT_NAME}
+            value={name()}
+            aria-invalid={validName() ? "false" : "true"}
+            aria-describedby={
+              validName()
+                ? "project-name-description"
+                : "project-name-description project-name-error"
             }
+            onValueChange={(value) => name.set(value)}
+          />
+          <p class={fieldDescription()} id="project-name-description">
+            Lowercase letters, numbers, dots, hyphens, or underscores.
           </p>
+          {!validName() && (
+            <p class={fieldError()} id="project-name-error" role="alert">
+              {nameError()}
+            </p>
+          )}
         </div>
+      )}
 
-        <div class={field()}>
-          <span class={fieldLabel()} id="package-manager-label">
-            Package manager
-          </span>
-          <SegmentedControl
-            aria-labelledby="package-manager-label"
-            class={segmentedControl({ fullWidth: true })}
-            value={packageManager()}
-            onValueChange={(next) => {
-              if (isPackageManager(next)) {
-                packageManager.set(next);
+      <div class={field()}>
+        <span class={fieldLabel()} id="template-label">
+          Start from
+        </span>
+        <SegmentedControl
+          aria-labelledby="template-label"
+          class={segmentedControl({ fullWidth: true })}
+          value={template()}
+          onValueChange={(next) => {
+            if (isTemplateName(next)) {
+              template.set(next);
+            }
+          }}
+        >
+          {templateOptions.map((option) => (
+            <SegmentedControlItem
+              key={option.value}
+              value={option.value}
+              class={(state) =>
+                `${segmentedControlItem({ checked: state.checked })} home-creator-option`
               }
-            }}
-          >
-            {packageManagerOptions.map((option) => (
-              <SegmentedControlItem
-                key={option.value}
-                value={option.value}
-                class={(state) =>
-                  segmentedControlItem({ checked: state.checked })
-                }
-              >
-                {option.label}
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-        </div>
+            >
+              {option.label}
+            </SegmentedControlItem>
+          ))}
+        </SegmentedControl>
+        <p class={fieldDescription()} aria-live="polite">
+          {
+            templateOptions.find((option) => option.value === template())
+              ?.description
+          }
+        </p>
       </div>
 
       {validName() ? (
-        <button
-          type="button"
-          class={`${copyButton} home-creator-copy`}
-          data-copy-command
-          data-copy-value={command()}
-        >
-          <img src="/copy.svg" alt="" />
-          <code data-copy-label>{command()}</code>
-          <span
-            class="home-creator-feedback"
-            data-copy-feedback
-            aria-live="polite"
-            aria-atomic="true"
-          ></span>
-        </button>
+        <div class="home-creator-prompt">
+          <div class="home-creator-prompt-head">
+            <span class="home-creator-prompt-label">
+              <span class="home-creator-prompt-mark" aria-hidden="true"></span>
+              Agent prompt
+            </span>
+            <button
+              type="button"
+              class={`${copyButton} home-creator-copy`}
+              data-copy-command
+              data-copy-value={prompt()}
+              data-copy-source="home-creator-prompt"
+            >
+              <img src="/copy.svg" alt="" />
+              <span>Copy prompt</span>
+              <span
+                class="home-creator-feedback"
+                data-copy-feedback
+                aria-live="polite"
+                aria-atomic="true"
+              ></span>
+            </button>
+          </div>
+          <p
+            class="home-creator-prompt-text"
+            id="home-creator-prompt"
+            data-copy-label
+          >
+            {prompt()}
+          </p>
+        </div>
       ) : (
         <p class="home-creator-empty">
-          The command appears once the project name is valid.
+          The prompt appears once the project name is valid.
         </p>
       )}
 
-      <a
-        class="home-creator-builder"
-        href={VICE_BUILDER_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-      >
-        Open the full builder <span aria-hidden="true">↗</span>
-      </a>
+      <div class="home-creator-links">
+        <a class="home-creator-link" href="/guide/getting-started/installation">
+          Manual installation
+        </a>
+        <a
+          class="home-creator-link"
+          href={VICE_BUILDER_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Open the full builder <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </div>
   );
 };

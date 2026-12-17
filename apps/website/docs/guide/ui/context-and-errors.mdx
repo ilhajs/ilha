@@ -3,6 +3,12 @@ title: Context and errors
 description: Share atom-backed values with createContext, and catch subtree failures with ErrorBoundary.
 ---
 
+Copy this prompt to add shared theme state and an error boundary:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/context-and-errors.md. Add a theme context with createContext() and context(), wrap the app in a provider whose value is an atom, and guard one async panel with an ErrorBoundary that offers reset. Hydrate the controls on the server-rendered page and test the theme switch and fallback retry with ilha/test.
+```
+
 ## Context
 
 Pass values through nested components without threading props. Context values are Effect atoms — reads subscribe, writes update consumers.

@@ -3,6 +3,12 @@ title: Render and hydrate
 description: Render HTML with renderToString and activate it with mount.
 ---
 
+Copy this prompt to wire server rendering and hydration into an existing component:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/render.md. Wire this component with await renderToString(Component) on the server and mount(host, Component, { hydrate: true }) in the browser. Keep the atom snapshot intact, return and call unmount when swapping hosts, and add a hydration test that checks the server nodes are reused.
+```
+
 A component returns JSX. You turn that into HTML on the server and into a live tree in the browser.
 
 | API | Env | Output |

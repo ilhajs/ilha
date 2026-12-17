@@ -27,13 +27,6 @@ const feedbackElement = (
   return feedback;
 };
 
-const copyText = (button: HTMLButtonElement): string =>
-  (
-    button.dataset.copyValue ??
-    button.querySelector("[data-copy-label]")?.textContent ??
-    ""
-  ).trim();
-
 const copyCommand = async (button: HTMLButtonElement): Promise<void> => {
   const state = states.get(button) ?? {
     timeout: undefined,
@@ -56,7 +49,11 @@ const copyCommand = async (button: HTMLButtonElement): Promise<void> => {
     currentFeedback.textContent = "";
   }
 
-  const text = copyText(button);
+  const label = button.dataset.copySource
+    ? document.querySelector(`#${CSS.escape(button.dataset.copySource)}`)
+    : button.querySelector("[data-copy-label]");
+
+  const text = (button.dataset.copyValue ?? label?.textContent ?? "").trim();
 
   if (!text) {
     return;
@@ -68,7 +65,6 @@ const copyCommand = async (button: HTMLButtonElement): Promise<void> => {
     await navigator.clipboard.writeText(text);
   } catch {
     message = "Select and copy";
-    const label = button.querySelector("[data-copy-label]");
 
     if (label && state.version === version) {
       window.getSelection()?.selectAllChildren(label);
