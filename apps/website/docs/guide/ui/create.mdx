@@ -5,6 +5,12 @@ description: Write a component — a function, async function, or generator that
 
 A component is a function that returns a view. Sync functions return JSX. Async functions can await. Generators `yield` streams or `yield*` Effects and `when`.
 
+Copy this prompt to create a typed component with a nested child in your project:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/create.md. Create a Card component as a plain Ilha function with typed props, no hooks, and no React props. Add a nested child component that shares the parent's atoms, render it with renderToString(), and add an ilha/test case for its markup. Run the project checks.
+```
+
 ```tsx twoslash
 const Hello = () => <p>Hello</p>;
 ```

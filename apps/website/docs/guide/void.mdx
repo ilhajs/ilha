@@ -5,6 +5,12 @@ description: Render Void pages, layouts, forms, and islands with Ilha components
 
 `@ilha/void` renders [Void](https://void.cloud) pages with Ilha. Void handles file routing, loaders, actions, and deployment. `@ilha/void` renders each page with `renderToString()` and hydrates it with `mount()`.
 
+Add it to an existing Void app with this prompt, or scaffold a new app with the [app prompt](/guide/getting-started/agents#new-void-app):
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/void.md. Add @ilha/void to this Void app with the existing package manager. Add a page with a loader, render its data with Ilha, submit a form through an action with useForm, and hydrate only a small filter island. Run the project checks and report the routes and files you touched.
+```
+
 It is a separate package from `ilha`. Add it when you build a server-rendered app.
 
 ## Install

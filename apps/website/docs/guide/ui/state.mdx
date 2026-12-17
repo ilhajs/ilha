@@ -3,6 +3,12 @@ title: State management
 description: Declare reactive values with atom(), derive with Effect Atom.map and Atom.transform, and react with watch() or watch.once().
 ---
 
+Copy this prompt to add derived state and one side effect to an existing list:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/state.md. Add filter and sort state to the existing list using atom() for the inputs and atom(Atom.map(...)) for the visible rows. Keep every primitive at the top level of the component, pass atom handles in JSX for fine-grained updates, and use watch() only for a real side effect. Cover filtered and reset states with ilha/test.
+```
+
 ## atom()
 
 Declare local state with `atom()`. Reads during render subscribe the component; writes rerun it.

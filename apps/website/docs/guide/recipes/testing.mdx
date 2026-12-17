@@ -3,6 +3,12 @@ title: Test components
 description: Test components with the ilha/test harness. Render, drive events, wait for idle, and assert on HTML or live state.
 ---
 
+Copy this prompt to add harness tests for an existing interactive component:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/recipes/testing.md. Add ilha/test coverage for the existing interactive component: preload happy-dom, render it, click and type through the controls, wait for settled(), and assert both the DOM and ui.atoms(). Add a server-render stability test with renderHtml() and a hydration test with { ssr: true }. Run the project test command and report failures with file and line.
+```
+
 `ilha/test` mounts a component, drives it with events, and waits until it is idle. It has no timers and no test-runner imports, so it works under `bun:test`, Vitest, and `node:test`.
 
 ```tsx twoslash

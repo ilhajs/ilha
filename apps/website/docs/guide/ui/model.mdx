@@ -5,6 +5,12 @@ description: Elm-style Model, update, commands, and subscriptions for one island
 
 `@ilha/model` holds one island's state in a single model. You describe transitions in `update`, side effects as return values, and rendering in `view`.
 
+Copy this prompt to move a stateful island into one `@ilha/model` component:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/ui/model.md. Move this island's state into one @ilha/model component with a Schema model, TaggedUnion messages, update handlers using the $ helpers, and a view using h. Put async work in Commands and test the flow with Story.make before wiring it into the page.
+```
+
 It is a separate package from `ilha`. Add it when one island owns enough messages to deserve a single loop. Plain `atom()` keeps working for everything else.
 
 ## Install

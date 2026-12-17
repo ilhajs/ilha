@@ -3,6 +3,12 @@ title: Oxlint plugin
 description: Lint Ilha components for primitive placement, generator instructions, React-style props, and missing keys that TypeScript cannot check.
 ---
 
+Copy this prompt to enable the Oxlint rules and fix existing findings:
+
+```text
+Read https://ilha.build/skill.md and https://ilha.build/guide/recipes/oxlint.md. Enable ilha/oxlint in .oxlintrc.json with all rules set to error, run oxlint --fix, then fix the remaining findings by hand. Report each changed file and any rule you intentionally left off.
+```
+
 TypeScript types your props and atoms. It cannot see call order, generator frames, React-shaped props, or missing keys. The Oxlint plugin flags those mistakes in the editor and in CI.
 
 The plugin ships as `ilha/oxlint`. It is a JavaScript Oxlint plugin — no extra compiler.
