@@ -4,7 +4,7 @@ import {
   SegmentedControlItem,
 } from "@ilha/ui-sdk/segmented-control";
 import { button } from "coatx/button";
-import { field, fieldDescription, fieldError, fieldLabel } from "coatx/field";
+import { field, fieldError, fieldLabel } from "coatx/field";
 import { input } from "coatx/input";
 import {
   segmentedControl,
@@ -12,13 +12,10 @@ import {
 } from "coatx/segmented-control";
 import { atom } from "ilha";
 
-import {
-  DEFAULT_PROJECT_NAME,
-  VICE_BUILDER_URL,
-} from "../../lib/landing-const";
+import { DEFAULT_PROJECT_NAME } from "../../lib/landing-const";
 import { starterPrompt } from "../../lib/prompts";
 
-const copyButton = button({ variant: "outline" });
+const copyButton = button();
 
 type TemplateName = "app" | "website" | "existing";
 
@@ -28,17 +25,9 @@ const isTemplateName = (value: string | null): value is TemplateName =>
   value === "app" || value === "website" || value === "existing";
 
 const templateOptions = [
-  { value: "app", label: "App", description: "Void, Ilha, Effect, D1, PWA" },
-  {
-    value: "website",
-    label: "Website",
-    description: "Astro + @ilha/astro",
-  },
-  {
-    value: "existing",
-    label: "Existing project",
-    description: "Add one island to a repository you already have",
-  },
+  { value: "app", label: "Void app" },
+  { value: "website", label: "Astro site" },
+  { value: "existing", label: "Existing project" },
 ] as const;
 
 export const ProjectCreatorForm = () => {
@@ -79,8 +68,35 @@ export const ProjectCreatorForm = () => {
       : `npm create vice ./${projectName()} -- --template ${template()}`;
   };
 
+  const isValid = validName();
+  const promptText = isValid ? prompt() : "";
+  const cli = isValid ? cliCommand() : "";
+
   return (
     <div class="home-creator">
+      <SegmentedControl
+        aria-label="Project type"
+        class={segmentedControl({ fullWidth: true })}
+        value={template()}
+        onValueChange={(next) => {
+          if (isTemplateName(next)) {
+            template.set(next);
+          }
+        }}
+      >
+        {templateOptions.map((option) => (
+          <SegmentedControlItem
+            key={option.value}
+            value={option.value}
+            class={(state) =>
+              `${segmentedControlItem({ checked: state.checked })} home-creator-option`
+            }
+          >
+            {option.label}
+          </SegmentedControlItem>
+        ))}
+      </SegmentedControl>
+
       {isNewProject() && (
         <div class={field()}>
           <label class={fieldLabel()} for="project-name">
@@ -89,21 +105,14 @@ export const ProjectCreatorForm = () => {
           <Input
             id="project-name"
             name="name"
-            class={input({ invalid: !validName() })}
+            class={input({ invalid: !isValid })}
             placeholder={DEFAULT_PROJECT_NAME}
             value={name()}
-            aria-invalid={validName() ? "false" : "true"}
-            aria-describedby={
-              validName()
-                ? "project-name-description"
-                : "project-name-description project-name-error"
-            }
+            aria-invalid={isValid ? "false" : "true"}
+            aria-describedby={isValid ? undefined : "project-name-error"}
             onValueChange={(value) => name.set(value)}
           />
-          <p class={fieldDescription()} id="project-name-description">
-            Lowercase letters, numbers, dots, hyphens, or underscores.
-          </p>
-          {!validName() && (
+          {!isValid && (
             <p class={fieldError()} id="project-name-error" role="alert">
               {nameError()}
             </p>
@@ -111,41 +120,7 @@ export const ProjectCreatorForm = () => {
         </div>
       )}
 
-      <div class={field()}>
-        <span class={fieldLabel()} id="template-label">
-          Start from
-        </span>
-        <SegmentedControl
-          aria-labelledby="template-label"
-          class={segmentedControl({ fullWidth: true })}
-          value={template()}
-          onValueChange={(next) => {
-            if (isTemplateName(next)) {
-              template.set(next);
-            }
-          }}
-        >
-          {templateOptions.map((option) => (
-            <SegmentedControlItem
-              key={option.value}
-              value={option.value}
-              class={(state) =>
-                `${segmentedControlItem({ checked: state.checked })} home-creator-option`
-              }
-            >
-              {option.label}
-            </SegmentedControlItem>
-          ))}
-        </SegmentedControl>
-        <p class={fieldDescription()} aria-live="polite">
-          {
-            templateOptions.find((option) => option.value === template())
-              ?.description
-          }
-        </p>
-      </div>
-
-      {validName() ? (
+      {isValid ? (
         <div class="home-creator-prompt">
           <button
             type="button"
@@ -169,7 +144,7 @@ export const ProjectCreatorForm = () => {
               id="home-creator-prompt"
               data-copy-label
             >
-              {prompt()}
+              {promptText}
             </p>
           </details>
           <button
@@ -178,7 +153,7 @@ export const ProjectCreatorForm = () => {
             data-copy-command
             aria-label="Copy command"
           >
-            <code data-copy-label>{cliCommand()}</code>
+            <code data-copy-label>{cli}</code>
             <img src="/copy.svg" alt="" />
             <span
               class="home-creator-feedback"
@@ -193,20 +168,6 @@ export const ProjectCreatorForm = () => {
           The prompt appears once the project name is valid.
         </p>
       )}
-
-      <div class="home-creator-links">
-        <a class="home-creator-link" href="/guide/getting-started/installation">
-          Manual installation
-        </a>
-        <a
-          class="home-creator-link"
-          href={VICE_BUILDER_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Open the full builder <span aria-hidden="true">↗</span>
-        </a>
-      </div>
     </div>
   );
 };
