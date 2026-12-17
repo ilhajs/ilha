@@ -309,9 +309,6 @@
     color-mix(in oklab, var(--home-paper-raised) 92%, var(--home-ocean) 8%),
     var(--home-paper-raised)
   );
-  box-shadow:
-    inset 3px 0 0 var(--home-ocean),
-    0 1px 2px color-mix(in oklab, var(--home-ink) 8%, transparent);
 }
 
 .home-prompt-top {
@@ -1866,7 +1863,44 @@
     color-mix(in oklab, var(--home-paper-raised) 92%, var(--home-ocean) 8%),
     var(--home-paper-raised)
   );
-  box-shadow: inset 3px 0 0 var(--home-ocean);
+}
+
+.home-creator-cli {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--home-line);
+  text-align: left;
+  color: var(--home-muted);
+  font: 0.8125rem/1.5 var(--home-mono);
+  cursor: pointer;
+}
+
+.home-creator-cli::before {
+  content: "$";
+  color: var(--home-ocean);
+}
+
+.home-creator-cli code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.home-creator-cli img {
+  width: 1rem;
+  height: 1rem;
+}
+
+.home-creator-cli:has([data-copy-feedback]:not(:empty)) img {
+  display: none;
+}
+
+.home-creator-cli:hover {
+  color: var(--home-ink);
 }
 
 .home-creator-prompt-head {

@@ -69,6 +69,16 @@ export const ProjectCreatorForm = () => {
       : starterPrompt(template(), projectName());
   };
 
+  const cliCommand = () => {
+    if (!validName()) {
+      return "";
+    }
+
+    return template() === "existing"
+      ? "npm install ilha effect"
+      : `npm create vice ./${projectName()} -- --template ${template()}`;
+  };
+
   return (
     <div class="home-creator">
       {isNewProject() && (
@@ -166,6 +176,21 @@ export const ProjectCreatorForm = () => {
           >
             {prompt()}
           </p>
+          <button
+            type="button"
+            class="home-creator-cli"
+            data-copy-command
+            aria-label="Copy command"
+          >
+            <code data-copy-label>{cliCommand()}</code>
+            <img src="/copy.svg" alt="" />
+            <span
+              class="home-creator-feedback"
+              data-copy-feedback
+              aria-live="polite"
+              aria-atomic="true"
+            ></span>
+          </button>
         </div>
       ) : (
         <p class="home-creator-empty">

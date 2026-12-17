@@ -342,7 +342,6 @@ body {
 
 /* Agent prompts stay readable at phone widths and copy as plain text. */
 .prose pre.astro-code[data-language="text" i] {
-  border-inline-start: 3px solid var(--nb-primary);
   background: color-mix(in oklab, var(--nb-primary) 5%, var(--nb-background));
 }
 
