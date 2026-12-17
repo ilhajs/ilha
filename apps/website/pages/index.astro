@@ -2,19 +2,24 @@
 import data from "blume:data";
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import { button } from "coatx/button";
+import Preview from "../src/components/preview.astro";
 import { ProjectCreatorForm } from "../src/components/landing/landing";
 import { TideBoard } from "../src/components/landing/tide-board";
 import {
+  ILHA_ASTRO_CODE,
+  ILHA_CONTEXT_CODE,
+  ILHA_VOID_CODE,
   META_DESCRIPTION,
   PREVIEW_CODE,
+  PRIMARY_ILHA_CARDS,
   URLS,
-  VICE_BUILDER_URL,
+  USEFUL_EXTRAS_CARD,
 } from "../src/lib/landing-const";
 import { playgroundUrl } from "../src/lib/playground";
 import { DEFAULT_PROMPT } from "../src/lib/prompts";
 import "../src/styles/landing.css";
 import IslandGrid from "./_home/island-grid.astro";
-import { TIDE_DEMO_CODE } from "./_home/home-const";
+import { FEATURE_DOC_LINKS, HIGHLIGHTS, MENTAL_MODEL, TIDE_DEMO_CODE } from "./_home/home-const";
 import { highlight } from "./_home/highlight";
 
 const { config } = data;
@@ -22,8 +27,27 @@ const { config } = data;
 const PLAYGROUND_URL = playgroundUrl(PREVIEW_CODE);
 const SEO_TITLE = "Ilha — A TypeScript UI library for islands architecture";
 
+const previewHtml = highlight(PREVIEW_CODE, "ts");
+const voidHtml = highlight(ILHA_VOID_CODE, "ts");
+const contextHtml = highlight(ILHA_CONTEXT_CODE, "ts");
+const astroHtml = highlight(ILHA_ASTRO_CODE, "ts");
 const tideDemoHtml = highlight(TIDE_DEMO_CODE, "ts");
+
+const features = PRIMARY_ILHA_CARDS.map((tab) => ({
+  ...tab,
+  doc: FEATURE_DOC_LINKS[tab.id],
+  html: highlight(tab.code, "ts"),
+}));
+
+const extras = [
+  { file: "vite.config.ts", html: voidHtml, label: "@ilha/void", href: "/guide/void" },
+  { file: "theme.tsx", html: contextHtml, label: "Context", href: "/guide/ui/context-and-errors" },
+  { file: "astro.config.ts", html: astroHtml, label: "@ilha/astro", href: "/guide/astro" },
+] as const;
+
 const btnPrimaryLg = button({ variant: "default", size: "lg" });
+const btnOutlineLg = button({ variant: "outline", size: "lg" });
+const btnGhostSm = button({ variant: "ghost", size: "sm" });
 ---
 
 <PageLayout
@@ -45,17 +69,23 @@ const btnPrimaryLg = button({ variant: "default", size: "lg" });
 >
   <div class="home-page">
     <div id="main-content">
+      <!-- 01 — Hero -->
       <section class="home-hero" aria-labelledby="home-title">
         <div class="home-shell home-hero-grid">
           <div class="home-hero-copy">
+            <p class="home-kicker">
+              <span class="home-kicker-index">01</span>
+              Ilha for TypeScript
+            </p>
             <h1 id="home-title" class="home-title">
-              Ship HTML.<br />
-              <span>Hydrate islands.</span>
+              HTML first.<br />
+              <em>Islands where it matters.</em>
             </h1>
             <p class="home-lede">
-              Ilha is a TypeScript UI library for server-rendered pages.
-              Send JavaScript only to the parts people interact with.
+              Render your page on the server. With Ilha, only the components that need
+              interaction ship JavaScript to the browser.
             </p>
+
             <div class="home-actions">
               <button
                 type="button"
@@ -79,12 +109,16 @@ const btnPrimaryLg = button({ variant: "default", size: "lg" });
                 <span>Copy setup prompt</span>
                 <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
               </button>
-              <a href="#prompts" class="home-text-link">New project ↓</a>
+              <a href="#prompts" class={btnOutlineLg}>New project</a>
             </div>
-            <details class="home-prompt-details">
-              <summary>View setup prompt</summary>
-              <p id="setup-prompt" data-copy-label>{DEFAULT_PROMPT}</p>
-            </details>
+            <div class="home-hero-links">
+              <details class="home-prompt-details">
+                <summary>View prompt</summary>
+                <p id="setup-prompt" data-copy-label>{DEFAULT_PROMPT}</p>
+              </details>
+              <a href="#demo">Live demo ↓</a>
+              <a href="/guide/getting-started/agents">Agent guide →</a>
+            </div>
           </div>
 
           <div class="home-hero-art">
@@ -93,12 +127,27 @@ const btnPrimaryLg = button({ variant: "default", size: "lg" });
         </div>
       </section>
 
+      <!-- Facts strip -->
+      <section class="home-facts" aria-label="Ilha at a glance">
+        <dl class="home-shell home-facts-grid">
+          {
+            HIGHLIGHTS.map((item) => (
+              <div class="home-fact">
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </section>
+
+      <!-- 02 — Live island demo -->
       <section id="demo" class="home-demo" aria-labelledby="home-demo-title">
         <div class="home-shell">
           <div class="home-demo-head">
             <div class="home-demo-heading">
               <p class="home-kicker home-kicker-invert">
-                <span class="home-live-dot" aria-hidden="true"></span>
+                <span class="home-kicker-index">02</span>
                 Live island · running here
               </p>
               <h2 id="home-demo-title" class="home-section-title home-section-title-invert">
@@ -151,21 +200,282 @@ const btnPrimaryLg = button({ variant: "default", size: "lg" });
         </div>
       </section>
 
-      <section id="prompts" class="home-start" aria-labelledby="home-start-title">
-        <div class="home-shell home-start-grid">
-          <div class="home-start-copy">
-            <h2 id="home-start-title">Start a project.</h2>
-            <p class="home-lede">
-              Choose a starter or add Ilha to your project. Give the prompt
-              to your coding agent, or copy the command into your terminal.
+      <!-- 03 — Islands model -->
+      <section class="home-model" aria-labelledby="home-model-title">
+        <div class="home-shell home-split">
+          <div class="home-split-copy">
+            <p class="home-kicker">
+              <span class="home-kicker-index">03</span>
+              The islands model
             </p>
-            <nav aria-label="Project setup">
-              <a href="/guide/getting-started/agents" class="home-text-link">Agent guide →</a>
-              <a href="/guide/getting-started/installation" class="home-text-link">Manual setup →</a>
-              <a href={VICE_BUILDER_URL} class="home-text-link">VICE builder ↗</a>
-            </nav>
+            <h2 id="home-model-title" class="home-section-title">
+              Most of your page is HTML. Keep it that way.
+            </h2>
+            <p class="home-lede">
+              A product grid can stay static while the cart responds to every click.
+            </p>
+            <ol class="home-steps">
+              {
+                MENTAL_MODEL.map((step, index) => (
+                  <li>
+                    <span class="home-step-index">{String(index + 1).padStart(2, "0")}</span>
+                    <span class="home-step-copy">
+                      <span>{step.text}</span>
+                      <code>{step.code}</code>
+                    </span>
+                  </li>
+                ))
+              }
+            </ol>
+            <div class="home-inline-links">
+              <a href="/guide/getting-started/core-concepts" class="home-text-link">
+                Core concepts →
+              </a>
+              <a href="/guide/getting-started/choose-an-api" class="home-text-link">
+                Choose an API →
+              </a>
+            </div>
           </div>
-          <ProjectCreatorForm client:load />
+
+          <div class="home-sheet" aria-label="What ships to the browser">
+            <div class="home-sheet-head">
+              <span class="home-mono">PAGE PAYLOAD</span>
+              <span class="home-mono">ONE PAGE, ONE ISLAND</span>
+            </div>
+            <div class="home-sheet-rows">
+              <div class="home-sheet-row">
+                <span class="home-sheet-tag home-sheet-tag-static">HTML</span>
+                <div>
+                  <code>pages/index.astro</code>
+                  <p>Navigation, copy, product grid — shipped as plain HTML.</p>
+                </div>
+              </div>
+              <div class="home-sheet-row home-sheet-row-island">
+                <span class="home-sheet-tag home-sheet-tag-island">ISLAND</span>
+                <div>
+                  <code>islands/cart.tsx</code>
+                  <p>Hydrated on its own. Keyboard, state and DOM updates stay local.</p>
+                </div>
+              </div>
+              <div class="home-sheet-row">
+                <span class="home-sheet-tag home-sheet-tag-static">STATE</span>
+                <div>
+                  <code>atom()</code>
+                  <p>Initial atom snapshots travel inside the HTML, ready to restore.</p>
+                </div>
+              </div>
+              <div class="home-sheet-row">
+                <span class="home-sheet-tag home-sheet-tag-static">CLIENT</span>
+                <div>
+                  <code>mount(host, View, {"{ hydrate: true }"})</code>
+                  <p>Attaches events to the server markup without rebuilding the tree.</p>
+                </div>
+              </div>
+            </div>
+            <div class="home-sheet-foot">
+              <span><span class="home-sheet-swatch"></span>Server HTML</span>
+              <span><span class="home-sheet-swatch home-sheet-swatch-dashed"></span>Hydrated island</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 — Core API -->
+      <section class="home-features" aria-labelledby="home-features-title">
+        <div class="home-shell">
+          <div class="home-features-head">
+            <div>
+              <p class="home-kicker">
+                <span class="home-kicker-index">04</span>
+                The core API
+              </p>
+              <h2 id="home-features-title" class="home-section-title">
+                One small API, from first render to hydration.
+              </h2>
+            </div>
+            <div class="home-features-head-side">
+              <p class="home-lede">
+                Function components, <code>atom()</code> state, <code>renderToString()</code> and
+                <code>mount()</code>. That is the whole surface you need to start.
+              </p>
+              <a href="/reference/ilha" class="home-text-link">Full API reference →</a>
+            </div>
+          </div>
+
+          <div class="home-features-examples">
+            <div class="home-tab-list" role="group" aria-label="Core API examples">
+              {
+                features.map((feature, index) => (
+                  <label class="landing-tab" for={`home-core-${index}`}>
+                    <input
+                      type="radio"
+                      name="landing_core"
+                      class="landing-tab-input"
+                      id={`home-core-${index}`}
+                      checked={index === 0}
+                    />
+                    {feature.label}
+                  </label>
+                ))
+              }
+            </div>
+            {
+              features.map((feature, index) => (
+                <article class="home-split home-feature" id={`feature-${feature.id}`} data-panel={index}>
+                  <div class="home-feature-copy">
+                    <h3 class="home-feature-title">{feature.title}</h3>
+                    <p class="home-lede">{feature.description}</p>
+                    <ul class="home-checks">
+                      {feature.points.map((point) => (
+                        <li>{point}</li>
+                      ))}
+                    </ul>
+                    <a href={feature.doc.href} class="home-text-link">
+                      {feature.doc.label} →
+                    </a>
+                  </div>
+                  <div class="landing-window home-feature-window">
+                    <div class="landing-window-bar">
+                      <span class="landing-dot"></span>
+                      <span class="landing-dot"></span>
+                      <span class="landing-dot"></span>
+                      <span class="landing-window-title font-mono">{feature.file}</span>
+                    </div>
+                    <div class="landing-code font-mono" set:html={feature.html} />
+                  </div>
+                </article>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 — Playground -->
+      <section class="home-playground" aria-labelledby="home-playground-title">
+        <div class="home-shell home-split home-split-reverse">
+          <div class="home-split-copy">
+            <p class="home-kicker">
+              <span class="home-kicker-index">05</span>
+              Try it in the browser
+            </p>
+            <h2 id="home-playground-title" class="home-section-title">
+              Try a working task list.
+            </h2>
+            <p class="home-lede">
+              Add a task or check one off. The remaining count updates as you go.
+              Open the playground to edit the code.
+            </p>
+            <div class="landing-preview-run">
+              <Preview code={PREVIEW_CODE} size="lg" activate="click" />
+            </div>
+          </div>
+
+          <div class="landing-window home-playground-window">
+            <div class="landing-window-bar">
+              <span class="landing-dot"></span>
+              <span class="landing-dot"></span>
+              <span class="landing-dot"></span>
+              <span class="landing-window-title font-mono">
+                tasks.tsx
+                <span class="home-window-dim"> · playground.ilha.build</span>
+              </span>
+              <a
+                href={PLAYGROUND_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                class={btnGhostSm}
+              >
+                Open playground <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <div class="landing-code font-mono" set:html={previewHtml} />
+          </div>
+        </div>
+      </section>
+
+      <!-- 06 — Extras -->
+      <section class="home-extras" aria-labelledby="home-extras-title">
+        <div class="home-shell home-split">
+          <div class="home-split-copy">
+            <p class="home-kicker">
+              <span class="home-kicker-index">06</span>
+              {USEFUL_EXTRAS_CARD.label}
+            </p>
+            <h2 id="home-extras-title" class="home-section-title">
+              {USEFUL_EXTRAS_CARD.title}
+            </h2>
+            <p class="home-lede">{USEFUL_EXTRAS_CARD.description}</p>
+            <ul class="home-checks">
+              {USEFUL_EXTRAS_CARD.points.map((point) => <li>{point}</li>)}
+            </ul>
+            <div class="home-inline-links">
+              <a href="/guide/void" class="home-text-link">Void guide →</a>
+              <a href="/guide/astro" class="home-text-link">Astro guide →</a>
+              <a href="/guide/ui/context-and-errors" class="home-text-link">Context →</a>
+            </div>
+          </div>
+
+          <div class="landing-window landing-tabs home-tabs">
+            <div class="home-tab-list" role="group" aria-label="Extras examples">
+              {
+                extras.map((extra, index) => (
+                  <label class="landing-tab" for={`home-extra-${index}`}>
+                    <input
+                      type="radio"
+                      name="landing_extras"
+                      class="landing-tab-input"
+                      id={`home-extra-${index}`}
+                      checked={index === 0}
+                    />
+                    {extra.label}
+                  </label>
+                ))
+              }
+            </div>
+            {
+              extras.map((extra, index) => (
+                <div class="landing-tab-panel" data-panel={index}>
+                  <div class="landing-window-bar">
+                    <span class="landing-window-title font-mono">{extra.file}</span>
+                    <a href={extra.href} class={btnGhostSm}>
+                      Docs <span aria-hidden="true">→</span>
+                    </a>
+                  </div>
+                  <div class="landing-code font-mono" set:html={extra.html} />
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <!-- 07 — Start a project -->
+      <section id="prompts" class="home-start" aria-labelledby="home-start-title">
+        <div class="home-shell home-split">
+          <div class="home-split-copy">
+            <p class="home-kicker">
+              <span class="home-kicker-index">07</span>
+              Start a project
+            </p>
+            <h2 id="home-start-title" class="home-section-title">
+              Start with Ilha.
+            </h2>
+            <p class="home-lede">
+              Create a Void app, start an Astro site, or add Ilha to an existing project.
+              Copy the setup prompt for your agent or run the command yourself.
+            </p>
+            <div class="home-inline-links">
+              <a href="/guide/getting-started/agents" class="home-text-link">
+                Agent guide →
+              </a>
+              <a href="/skill.md" class="home-text-link">skill.md</a>
+              <a href="/llms.txt" class="home-text-link">llms.txt</a>
+              <a href="/guide/resources/showcase" class="home-text-link">Showcase →</a>
+            </div>
+          </div>
+          <div class="landing-window home-start-window">
+            <ProjectCreatorForm client:load />
+          </div>
         </div>
       </section>
     </div>
@@ -174,18 +484,14 @@ const btnPrimaryLg = button({ variant: "default", size: "lg" });
   <div slot="footer" class="home-page">
     <footer class="home-footer">
       <div class="home-shell home-footer-inner">
-        <nav class="home-footer-links" aria-label="Resources">
-          <a href="/guide/getting-started/introduction">Docs</a>
-          <a href="/reference/ilha">API reference</a>
-          <a href={PLAYGROUND_URL} target="_blank" rel="noopener noreferrer">Playground ↗</a>
-          <a href="/guide/resources/showcase">Showcase</a>
-          <a href="/skill.md">skill.md</a>
-          <a href="/llms.txt">llms.txt</a>
-        </nav>
-        <nav class="home-footer-links" aria-label="Community">
+        <p class="home-footer-note">
+          Made with <a href="/">Ilha</a>, in Europe. <span class="home-mono">Server HTML first.</span>
+        </p>
+        <nav class="home-footer-links" aria-label="Project links">
           <a href={URLS.GITHUB} target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href={URLS.DISCORD} target="_blank" rel="noopener noreferrer">Discord</a>
           <a href={URLS.X_COM} target="_blank" rel="noopener noreferrer">X</a>
+          <a href="/guide/getting-started/introduction">Docs</a>
         </nav>
       </div>
     </footer>

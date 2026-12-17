@@ -11,6 +11,128 @@ export const DEFAULT_PROJECT_NAME = "my-app";
 export const META_DESCRIPTION =
   "Render HTML on the server with Ilha and Effect. Send JavaScript only to interactive islands.";
 
+export const COUNTER_CODE = `import { atom, mount } from "ilha";
+
+const Signup = () => {
+  const email = atom("");
+
+  const join = (event: SubmitEvent) => {
+    event.preventDefault();
+    fetch("/api/waitlist", {
+      method: "POST",
+      body: JSON.stringify({ email: email() }),
+    });
+  };
+
+  return (
+    <form class="card" onsubmit={join}>
+      <input
+        name="email"
+        placeholder="you@company.com"
+        value={email}
+        oninput={(e) =>
+          email.set(e.currentTarget.value)
+        }
+      />
+      <button disabled={!email().includes("@")}>Join waitlist</button>
+    </form>
+  );
+};
+
+mount(document.getElementById("signup")!, Signup);`;
+
+export const SIGNALS_CODE = `import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
+import * as Atom from "effect/reactivity/Atom";
+import { atom, mount, when } from "ilha";
+
+function* Search() {
+  const query = atom("");
+  yield (
+    <section class="card">
+      <input
+        name="q"
+        placeholder="Search…"
+        value={query}
+        oninput={(e) =>
+          query.set(e.currentTarget.value)
+        }
+      />
+    </section>
+  );
+  yield* when(
+    Atom.toStream(query.atom).pipe(Stream.debounce("200 millis")),
+    function* (q) {
+      if (!q) return undefined;
+      const items = yield* Effect.tryPromise({
+        try: (signal) =>
+          fetch(\`/api/search?q=\${encodeURIComponent(q)}\`, { signal }).then(
+            (r) => r.json(),
+          ),
+        catch: (e) => e,
+      });
+      yield <ul>{(items as string[]).map((item) => <li>{item}</li>)}</ul>;
+      return undefined;
+    },
+  );
+}
+
+mount(document.getElementById("search")!, Search);`;
+
+export const RENDERING_CODE = `import { mount, renderToString } from "ilha";
+import { ProductCard } from "./product-card";
+
+// server.ts — paint HTML and embed atom snapshots
+const html = await renderToString(() => ProductCard({ featured: true }));
+
+// client.ts — restore the snapshots and attach events
+const host = document.querySelector("#product-card")!;
+mount(host, () => ProductCard({ featured: true }), { hydrate: true });`;
+
+export const ILHA_VOID_CODE = `// vite.config.ts
+import { voidIlha } from "@ilha/void/plugin";
+import { defineConfig } from "vite";
+import { voidPlugin } from "void";
+
+export default defineConfig({
+  plugins: [voidPlugin(), voidIlha()],
+});
+
+// File-based routes under pages/
+//   index.tsx        → /
+//   pricing.tsx      → /pricing
+//   blog/[slug].tsx  → /blog/:slug
+//   about.island.tsx → static HTML, hydrated islands only`;
+
+export const ILHA_CONTEXT_CODE = `import { atom, context, createContext } from "ilha";
+
+const Theme = createContext("light");
+
+const Label = () => {
+  const theme = context(Theme);
+  return <span>{theme}</span>;
+};
+
+export const App = () => {
+  const mode = atom("dark");
+  return (
+    <Theme.Provider value={mode()}>
+      <button type="button" onclick={() => mode.set("light")}>
+        Light
+      </button>
+      <Label />
+    </Theme.Provider>
+  );
+};`;
+
+export const ILHA_ASTRO_CODE = `// astro.config.ts
+import { defineConfig } from "astro/config";
+import ilha from "@ilha/astro";
+
+export default defineConfig({
+  integrations: [ilha()],
+});`;
+
 export const PREVIEW_CODE = `import * as Atom from "effect/reactivity/Atom";
 import { atom } from "ilha";
 
@@ -88,3 +210,60 @@ export default function Tasks() {
   );
 }
 `;
+
+export const PRIMARY_ILHA_CARDS = [
+  {
+    code: COUNTER_CODE,
+    description:
+      "A component is a function that returns JSX. You declare atom() values inside it, and markup, state, and events stay in one file you can read top to bottom.",
+    file: "signup.tsx",
+    id: "syntax",
+    label: "Components",
+    points: [
+      "Plain functions, no classes or hooks rules to learn",
+      "Lowercase native events: onclick, oninput",
+      "Interpolations escape by default",
+    ],
+    title: "Write a function. Return HTML-shaped JSX.",
+  },
+  {
+    code: SIGNALS_CODE,
+    description:
+      "Reading an atom subscribes the component that read it. A write reruns only that component and morphs its host DOM, with no virtual DOM diffing a whole tree.",
+    file: "search.tsx",
+    id: "signals",
+    label: "Reactivity",
+    points: [
+      "Derived values with Atom.map and Atom.transform",
+      "Effect Streams for debounce, merge, and live feeds",
+      "when() interrupts stale async work",
+    ],
+    title: "Update only the component that changed.",
+  },
+  {
+    code: RENDERING_CODE,
+    description:
+      "You call await renderToString() on the server and mount() with hydrate: true in the browser. The same function runs in both places, so you never split server and client copies.",
+    file: "product-card.tsx",
+    id: "rendering",
+    label: "Rendering",
+    points: [
+      "Runs in Node, Bun, and edge runtimes without a DOM polyfill",
+      "Atom snapshots travel with the HTML",
+      "Every island hydrates on its own",
+    ],
+    title: "Render on the server. Hydrate in the browser.",
+  },
+] as const;
+
+export const USEFUL_EXTRAS_CARD = {
+  description:
+    "The core package covers components, atoms, and rendering. Add Void pages, context, or the Astro integration when your project asks for them.",
+  label: "Grow when you need to",
+  points: [
+    "@ilha/void: Void pages, layouts, forms, and islands",
+    "createContext() for values shared across a subtree",
+    "@ilha/astro: Ilha components as Astro islands",
+  ],
+  title: "Start with one package. Add the rest later.",
+} as const;

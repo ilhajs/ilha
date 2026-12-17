@@ -9,7 +9,11 @@
  * `activate` controls when the iframe `src` is set:
  * - `eager` (default): load immediately
  * - `visible`: load when near the viewport
+ * - `click`: show a centered CTA until the user clicks "Run playground"
+ *   (always loads `mode=preview` — no editor pane)
  */
+import { button } from "coatx/button";
+
 import { playgroundUrl } from "@/lib/playground";
 
 interface Props {
@@ -17,7 +21,7 @@ interface Props {
   size?: "sm" | "lg";
   /** On viewports below `sm`, embed preview-only mode. */
   mobilePreview?: boolean;
-  activate?: "eager" | "visible";
+  activate?: "eager" | "visible" | "click";
 }
 
 const { code, size, mobilePreview = false, activate = "eager" } = Astro.props;
@@ -37,6 +41,9 @@ if (size === "sm") {
     : "h-[25rem] sm:h-[40rem]";
 }
 
+// Click-to-load always uses preview mode (code lives outside the frame).
+const runButton = button();
+const previewOnly = activate === "click";
 const eager = activate === "eager";
 let initialSrc: string | undefined;
 
@@ -56,9 +63,29 @@ if (eager && !mobilePreview) {
   data-activate={activate}
   data-preview-src={previewSrc}
   data-editor-src={editorSrc}
-  data-mobile-preview={mobilePreview ? "" : undefined}
+  data-mobile-preview={mobilePreview && !previewOnly ? "" : undefined}
+  data-preview-only={previewOnly ? "" : undefined}
   data-activated={eager ? "1" : undefined}
 >
+  {
+    activate === "click" && (
+      <div
+        class="ilha-preview-gate bg-background absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 p-6 text-center"
+        data-ilha-preview-gate
+      >
+        <p class="text-muted-foreground m-0 max-w-[16rem] text-sm leading-relaxed">
+          Try this tasks island live in the playground.
+        </p>
+        <button
+          type="button"
+          class={runButton}
+          data-ilha-preview-run
+        >
+          Run playground
+        </button>
+      </div>
+    )
+  }
   <iframe
     title="ilha playground"
     data-ilha-preview-frame
@@ -72,8 +99,13 @@ if (eager && !mobilePreview) {
 <script>
   const mq = () => window.matchMedia("(min-width: 640px)");
 
-  const editorMode = (root: HTMLElement) =>
-    !Object.hasOwn(root.dataset, "mobilePreview") || mq().matches;
+  const editorMode = (root: HTMLElement) => {
+    if (Object.hasOwn(root.dataset, "previewOnly")) {
+      return false;
+    }
+
+    return !Object.hasOwn(root.dataset, "mobilePreview") || mq().matches;
+  };
 
   const targetSrc = (root: HTMLElement) => {
     const preview = root.dataset.previewSrc ?? "";
@@ -119,12 +151,19 @@ if (eager && !mobilePreview) {
     }
 
     frame.src = targetSrc(root);
+    root.querySelector("[data-ilha-preview-gate]")?.remove();
   };
 
   const wire = (root: HTMLElement) => {
     const mode = root.dataset.activate ?? "eager";
 
-    if (mode === "visible") {
+    if (mode === "click") {
+      root.querySelector("[data-ilha-preview-run]")?.addEventListener(
+        "click",
+        () => activate(root),
+        { once: true },
+      );
+    } else if (mode === "visible") {
       const io = new IntersectionObserver(
         (entries) => {
           if (entries.some((e) => e.isIntersecting)) {

@@ -1,77 +1,64 @@
 ---
-// One coastline, stepped up and back to form the contours of the island.
-const levels = Array.from({ length: 17 }, (_, i) => {
-  const t = i / 16;
-  const scale = 1 - t * 0.84;
+const tiles = Array.from({ length: 9 }, (_, i) => {
+  const row = Math.floor(i / 3);
+  const column = i % 3;
 
-  return {
-    transform: `translate(${-28 * t} ${-108 * t}) scale(${scale})`,
-    fill: `hsl(${229 - 48 * t} 96% ${41 + 29 * t}%)`,
-  };
+  return { x: 280 + (column - row) * 84, y: 272 + (column + row - 2) * 46 };
 });
 ---
-
-<svg class="island-grid" viewBox="0 0 580 420" aria-hidden="true">
+<svg class="island-grid" viewBox="0 0 560 460" role="img" aria-label="A single blue interactive island lifted above a grid of static HTML tiles">
   <defs>
-    <path id="coast" d="M-192 8C-193-15-130-21-120-43S-81-100-12-84S34-55 94-47S161-26 157-8S214 26 172 49S92 50 61 74S-20 112-66 87S-78 58-124 51S-191 32-192 8Z"/>
-    <linearGradient id="slope">
-      <stop stop-color="#042695" stop-opacity=".6"/>
-      <stop offset=".3" stop-color="#0122b2" stop-opacity=".12"/>
-      <stop offset=".65" stop-color="#4efaff" stop-opacity=".18"/>
-      <stop offset="1" stop-color="#268cff" stop-opacity=".48"/>
+    <linearGradient id="ilha-surface" x2="0.85" y2="1">
+      <stop stop-color="#59eced"/><stop offset=".48" stop-color="#2488ff"/><stop offset="1" stop-color="#2939f2"/>
     </linearGradient>
-    <linearGradient id="facet" x2="0" y2="1">
-      <stop stop-color="#39ffe7"/>
-      <stop offset="1" stop-color="#2d61ff"/>
+    <linearGradient id="ilha-edge">
+      <stop stop-color="#2382fd"/><stop offset=".5" stop-color="#2154e5"/><stop offset=".5" stop-color="#1425bd"/><stop offset="1" stop-color="#324def"/>
     </linearGradient>
-    <pattern id="soundings" width="28" height="28" patternUnits="userSpaceOnUse">
-      <circle cx="14" cy="14" r="1" fill="currentColor"/>
-    </pattern>
-    <radialGradient id="fade">
-      <stop offset=".6" stop-color="white"/>
-      <stop offset="1" stop-color="white" stop-opacity="0"/>
-    </radialGradient>
-    <mask id="chart"><rect width="580" height="420" fill="url(#fade)"/></mask>
-    <g id="relief">
-      {levels.map(({transform, fill}) => (
-        <g transform={transform}>
-          <use href="#coast" fill={fill}/>
-          <use href="#coast" fill="url(#slope)" stroke="#b6ffff" stroke-opacity=".66" stroke-width="1.3"/>
-        </g>
-      ))}
-    </g>
+    <path id="ilha-face" d="M-74 -4 -7 -41Q0 -45 7 -41L74 -4Q81 0 74 4L7 41Q0 45 -7 41L-74 4Q-81 0 -74 -4Z"/>
+    <path id="ilha-side" d="M-77.5 0V13Q-77.5 15 -74 17L-7 54Q0 58 7 54L74 17Q77.5 15 77.5 13V0Z"/>
+    <pattern id="ilha-dots" width="21" height="23" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="currentColor"/></pattern>
   </defs>
-
-  <g mask="url(#chart)" color="var(--home-ocean)">
-    <rect width="580" height="420" fill="url(#soundings)" opacity=".35"/>
-    <g transform="translate(295 245)" fill="none" stroke="currentColor">
-      {[1.06, 1.14, 1.24, 1.37, 1.53, 1.73].map((scale, i) => (
-        <use href="#coast" transform={`scale(${scale})`} opacity={0.38 - i * 0.05} stroke-width=".8"/>
-      ))}
+  <rect x="7" y="25" width="546" height="410" fill="url(#ilha-dots)" opacity=".15"/>
+  <g stroke="var(--home-line-strong)" stroke-linejoin="round">
+    {tiles.map(({x,y}, index) => index === 4 ? (
+      <use href="#ilha-face" x={x} y={y} fill="var(--home-ocean)" opacity=".2"/>
+    ) : (
+      <g transform={`translate(${x} ${y})`}>
+        <use href="#ilha-side" fill="var(--home-paper)"/>
+        <use href="#ilha-side" fill="currentColor" opacity=".08"/>
+        <use href="#ilha-face" fill="var(--home-paper-raised)"/>
+      </g>
+    ))}
+  </g>
+  <g stroke="var(--home-ocean)" stroke-dasharray="3 5"><path d="M203 131V272M357 131V272M280 174V315"/></g>
+  <g class="island-grid__float">
+    <g transform="translate(280 118)">
+      <use href="#ilha-side" fill="url(#ilha-edge)"/>
+      <use href="#ilha-face" fill="url(#ilha-surface)" stroke="#9eefff"/>
+      <path d="M-32 0 0 -18 32 0 0 18Z" fill="white"/><path d="M0 -18V0H32Z" fill="#8feaff"/>
+    </g>
+    <g fill="var(--home-ink)">
+      <path d="M336 98 380 54H504" fill="none" stroke="currentColor"/>
+      <circle cx="336" cy="98" r="3"/>
+      <text x="382" y="43" font-family="var(--home-mono)" font-size="15">Interactive JS</text>
     </g>
   </g>
-  <use href="#relief" transform="translate(474 153) scale(.16 .14)"/>
-  <use href="#relief" transform="translate(295 245)"/>
-  <use href="#relief" transform="translate(122 321) scale(.21 .17)"/>
-  <use href="#relief" transform="translate(179 349) scale(.085 .06)"/>
-
-  <g transform="translate(267 137)">
-    <ellipse rx="18" ry="8" fill="#1748d8" opacity=".5"/>
-    <ellipse rx="7" ry="3" fill="white"/>
-    <path d="M0 0V-54" stroke="#255df5" stroke-dasharray="3 4" stroke-width="1.5"/>
-    <g class="island-mark">
-      <path d="M0-110 35-75 0-40-35-75Z" fill="#2d61ff"/>
-      <path d="M0-110V-75H35Z" fill="url(#facet)"/>
-    </g>
+  <g fill="var(--home-ink)" font-family="var(--home-mono)" font-size="15">
+    <path d="M111 272 63 320V354" fill="none" stroke="currentColor"/>
+    <circle cx="111" cy="272" r="3"/>
+    <text x="28" y="377">Static HTML</text>
   </g>
 </svg>
-
 <style>
-  .island-grid { display: block; width: 100%; }
+  .island-grid { display: block; width: 100%; max-width: 36rem; margin-inline: auto; }
   @media (prefers-reduced-motion: no-preference) {
-    .island-mark { animation: float 3s ease-in-out infinite alternate; }
+    .island-grid__float {
+      will-change: transform;
+      animation: ilha-island-float 2.6s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
   }
-  @keyframes float {
-    to { transform: translateY(-9px); }
+  @keyframes ilha-island-float {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(0, -10px, 0); }
   }
 </style>
