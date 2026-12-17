@@ -32,7 +32,6 @@
   --home-line: color-mix(in oklab, var(--home-ink) 14%, transparent);
   --home-line-strong: color-mix(in oklab, var(--home-ink) 28%, transparent);
   --home-ocean: var(--nb-primary, oklch(0.52 0.18 245));
-  --home-ocean-deep: oklch(0.35 0.12 248);
   --home-ocean-light: oklch(0.78 0.12 234);
   --home-signal: oklch(0.62 0.17 38);
   --home-sand: oklch(0.86 0.055 82);
@@ -65,7 +64,6 @@
   --home-line: color-mix(in oklab, var(--home-ink) 15%, transparent);
   --home-line-strong: color-mix(in oklab, var(--home-ink) 28%, transparent);
   --home-ocean: var(--nb-primary, oklch(0.72 0.14 240));
-  --home-ocean-deep: oklch(0.42 0.11 248);
   --home-ocean-light: oklch(0.82 0.1 232);
   --home-signal: oklch(0.74 0.14 45);
   --home-sand: oklch(0.78 0.06 82);
@@ -1108,7 +1106,6 @@
 .home-model,
 .home-features,
 .home-extras,
-.home-playground,
 .home-start {
   padding-block: clamp(2.25rem, 4vw, 3.5rem);
   border-bottom: 1px solid var(--home-line);
@@ -1134,14 +1131,6 @@
   .home-features-head {
     grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
     column-gap: clamp(1.75rem, 4vw, 3.5rem);
-  }
-
-  .home-split-reverse {
-    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
-  }
-
-  .home-split-reverse > :first-child {
-    order: 2;
   }
 }
 
@@ -1411,40 +1400,8 @@
 }
 
 .home-feature-window .landing-code,
-.home-playground-window .landing-code,
 .home-tabs .landing-code {
   max-height: clamp(17rem, 28vw, 21rem);
-}
-
-/* ---- 05 Playground ---------------------------------------- */
-
-.home-playground {
-  background: color-mix(in oklab, var(--home-paper) 88%, var(--home-sand) 12%);
-}
-
-[data-theme="dark"] .home-playground {
-  background: color-mix(
-    in oklab,
-    var(--home-paper) 90%,
-    var(--home-ocean-deep) 10%
-  );
-}
-
-.home-window-dim {
-  color: var(--nb-muted-foreground, var(--home-muted));
-}
-
-.landing-preview-run > .ilha-preview {
-  height: 20rem;
-}
-
-.landing-preview-run > .ilha-preview:not([data-activated]) {
-  height: 9rem;
-}
-
-.landing-preview-run iframe {
-  min-width: 0;
-  border: 0;
 }
 
 /* ---- Example switches ------------------------------------- */
@@ -1534,7 +1491,7 @@
   overflow-wrap: anywhere;
 }
 
-/* ---- 07 Start a project ----------------------------------- */
+/* ---- 06 Start a project ----------------------------------- */
 
 .home-start {
   background: linear-gradient(

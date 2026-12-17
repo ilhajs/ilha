@@ -2,7 +2,6 @@
 import data from "blume:data";
 import PageLayout from "blume/components/layout/PageLayout.astro";
 import { button } from "coatx/button";
-import Preview from "../src/components/preview.astro";
 import { ProjectCreatorForm } from "../src/components/landing/landing";
 import { TideBoard } from "../src/components/landing/tide-board";
 import {
@@ -27,7 +26,6 @@ const { config } = data;
 const PLAYGROUND_URL = playgroundUrl(PREVIEW_CODE);
 const SEO_TITLE = "Ilha — A TypeScript UI library for islands architecture";
 
-const previewHtml = highlight(PREVIEW_CODE, "ts");
 const voidHtml = highlight(ILHA_VOID_CODE, "ts");
 const contextHtml = highlight(ILHA_CONTEXT_CODE, "ts");
 const astroHtml = highlight(ILHA_ASTRO_CODE, "ts");
@@ -350,55 +348,12 @@ const btnGhostSm = button({ variant: "ghost", size: "sm" });
         </div>
       </section>
 
-      <!-- 05 — Playground -->
-      <section class="home-playground" aria-labelledby="home-playground-title">
-        <div class="home-shell home-split home-split-reverse">
-          <div class="home-split-copy">
-            <p class="home-kicker">
-              <span class="home-kicker-index">05</span>
-              Try it in the browser
-            </p>
-            <h2 id="home-playground-title" class="home-section-title">
-              Try a working task list.
-            </h2>
-            <p class="home-lede">
-              Add a task or check one off. The remaining count updates as you go.
-              Open the playground to edit the code.
-            </p>
-            <div class="landing-preview-run">
-              <Preview code={PREVIEW_CODE} size="lg" activate="click" />
-            </div>
-          </div>
-
-          <div class="landing-window home-playground-window">
-            <div class="landing-window-bar">
-              <span class="landing-dot"></span>
-              <span class="landing-dot"></span>
-              <span class="landing-dot"></span>
-              <span class="landing-window-title font-mono">
-                tasks.tsx
-                <span class="home-window-dim"> · playground.ilha.build</span>
-              </span>
-              <a
-                href={PLAYGROUND_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                class={btnGhostSm}
-              >
-                Open playground <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-            <div class="landing-code font-mono" set:html={previewHtml} />
-          </div>
-        </div>
-      </section>
-
-      <!-- 06 — Extras -->
+      <!-- 05 — Extras -->
       <section class="home-extras" aria-labelledby="home-extras-title">
         <div class="home-shell home-split">
           <div class="home-split-copy">
             <p class="home-kicker">
-              <span class="home-kicker-index">06</span>
+              <span class="home-kicker-index">05</span>
               {USEFUL_EXTRAS_CARD.label}
             </p>
             <h2 id="home-extras-title" class="home-section-title">
@@ -449,12 +404,12 @@ const btnGhostSm = button({ variant: "ghost", size: "sm" });
         </div>
       </section>
 
-      <!-- 07 — Start a project -->
+      <!-- 06 — Start a project -->
       <section id="prompts" class="home-start" aria-labelledby="home-start-title">
         <div class="home-shell home-split">
           <div class="home-split-copy">
             <p class="home-kicker">
-              <span class="home-kicker-index">07</span>
+              <span class="home-kicker-index">06</span>
               Start a project
             </p>
             <h2 id="home-start-title" class="home-section-title">
@@ -492,6 +447,7 @@ const btnGhostSm = button({ variant: "ghost", size: "sm" });
           <a href={URLS.DISCORD} target="_blank" rel="noopener noreferrer">Discord</a>
           <a href={URLS.X_COM} target="_blank" rel="noopener noreferrer">X</a>
           <a href="/guide/getting-started/introduction">Docs</a>
+          <a href={PLAYGROUND_URL} target="_blank" rel="noopener noreferrer">Playground ↗</a>
         </nav>
       </div>
     </footer>
