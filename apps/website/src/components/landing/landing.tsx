@@ -147,35 +147,31 @@ export const ProjectCreatorForm = () => {
 
       {validName() ? (
         <div class="home-creator-prompt">
-          <div class="home-creator-prompt-head">
-            <span class="home-creator-prompt-label">
-              <span class="home-creator-prompt-mark" aria-hidden="true"></span>
-              Agent prompt
-            </span>
-            <button
-              type="button"
-              class={`${copyButton} home-creator-copy`}
-              data-copy-command
-              data-copy-value={prompt()}
-              data-copy-source="home-creator-prompt"
-            >
-              <img src="/copy.svg" alt="" />
-              <span>Copy prompt</span>
-              <span
-                class="home-creator-feedback"
-                data-copy-feedback
-                aria-live="polite"
-                aria-atomic="true"
-              ></span>
-            </button>
-          </div>
-          <p
-            class="home-creator-prompt-text"
-            id="home-creator-prompt"
-            data-copy-label
+          <button
+            type="button"
+            class={`${copyButton} home-creator-copy`}
+            data-copy-command
+            data-copy-source="home-creator-prompt"
           >
-            {prompt()}
-          </p>
+            <img src="/copy.svg" alt="" />
+            <span>Copy prompt</span>
+            <span
+              class="home-creator-feedback"
+              data-copy-feedback
+              aria-live="polite"
+              aria-atomic="true"
+            ></span>
+          </button>
+          <details class="home-prompt-details">
+            <summary>View prompt</summary>
+            <p
+              class="home-creator-prompt-text"
+              id="home-creator-prompt"
+              data-copy-label
+            >
+              {prompt()}
+            </p>
+          </details>
           <button
             type="button"
             class="home-creator-cli"

@@ -67,6 +67,13 @@ const copyCommand = async (button: HTMLButtonElement): Promise<void> => {
     message = "Select and copy";
 
     if (label && state.version === version) {
+      let details = label.closest("details");
+
+      while (details) {
+        details.open = true;
+        details = details.parentElement?.closest("details") ?? null;
+      }
+
       window.getSelection()?.selectAllChildren(label);
     }
   }

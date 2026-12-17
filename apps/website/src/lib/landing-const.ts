@@ -232,7 +232,7 @@ export const PRIMARY_ILHA_CARDS = [
       "Reading an atom subscribes the component that read it. A write reruns only that component and morphs its host DOM, with no virtual DOM diffing a whole tree.",
     file: "search.tsx",
     id: "signals",
-    label: "Fine-grained reactivity",
+    label: "Reactivity",
     points: [
       "Derived values with Atom.map and Atom.transform",
       "Effect Streams for debounce, merge, and live feeds",
@@ -246,7 +246,7 @@ export const PRIMARY_ILHA_CARDS = [
       "You call await renderToString() on the server and mount() with hydrate: true in the browser. The same function runs in both places, so you never split server and client copies.",
     file: "product-card.tsx",
     id: "rendering",
-    label: "Isomorphic rendering",
+    label: "Rendering",
     points: [
       "Runs in Node, Bun, and edge runtimes without a DOM polyfill",
       "Atom snapshots travel with the HTML",

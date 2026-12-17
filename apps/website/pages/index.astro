@@ -1,7 +1,6 @@
 ---
 import data from "blume:data";
 import PageLayout from "blume/components/layout/PageLayout.astro";
-import { badge } from "coatx/badge";
 import { button } from "coatx/button";
 import Preview from "../src/components/preview.astro";
 import { ProjectCreatorForm } from "../src/components/landing/landing";
@@ -17,7 +16,7 @@ import {
   USEFUL_EXTRAS_CARD,
 } from "../src/lib/landing-const";
 import { playgroundUrl } from "../src/lib/playground";
-import { DEFAULT_PROMPT, TIDE_PROMPT } from "../src/lib/prompts";
+import { DEFAULT_PROMPT } from "../src/lib/prompts";
 import "../src/styles/landing.css";
 import IslandGrid from "./_home/island-grid.astro";
 import { FEATURE_DOC_LINKS, HIGHLIGHTS, MENTAL_MODEL, TIDE_DEMO_CODE } from "./_home/home-const";
@@ -48,9 +47,7 @@ const extras = [
 
 const btnPrimaryLg = button({ variant: "default", size: "lg" });
 const btnOutlineLg = button({ variant: "outline", size: "lg" });
-const btnOutline = button({ variant: "outline", size: "default" });
 const btnGhostSm = button({ variant: "ghost", size: "sm" });
-const outlineBadge = badge({ variant: "outline" });
 ---
 
 <PageLayout
@@ -89,63 +86,38 @@ const outlineBadge = badge({ variant: "outline" });
               interaction ship JavaScript to the browser.
             </p>
 
-            <div class="home-prompt">
-              <div class="home-prompt-top">
-                <p class="home-prompt-label">
-                  <span class="home-prompt-mark" aria-hidden="true"></span>
-                  Prompt for your coding agent
-                </p>
-                <p class="home-prompt-meta">
-                  <a href="/skill.md">skill.md</a>
-                  <a href="/llms.txt">llms.txt</a>
-                </p>
-              </div>
-              <p class="home-prompt-summary">
-                Paste this into your agent. It inspects the project, installs Ilha, wires one SSR-rendered island, and runs the checks.
-              </p>
-              <details class="home-prompt-details">
-                <summary>View setup instructions</summary>
-                <p id="setup-prompt" class="home-prompt-text" data-copy-label>{DEFAULT_PROMPT}</p>
-              </details>
-              <div class="home-prompt-foot">
-                <button
-                  type="button"
-                  class={`${btnPrimaryLg} home-copy-prompt`}
-                  data-copy-command
-                  data-copy-source="setup-prompt"
+            <div class="home-actions">
+              <button
+                type="button"
+                class={`${btnPrimaryLg} home-copy-prompt`}
+                data-copy-command
+                data-copy-source="setup-prompt"
+              >
+                <svg
+                  class="home-copy-icon"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                 >
-                  <svg
-                    class="home-copy-icon"
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.8"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="9" y="9" width="11" height="11" rx="2"></rect>
-                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                  </svg>
-                  <span>Copy prompt</span>
-                  <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
-                </button>
-                <a href="/guide/getting-started/agents" class="home-prompt-guide">
-                  Read the agent guide <span aria-hidden="true">→</span>
-                </a>
-              </div>
+                  <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+                <span>Copy setup prompt</span>
+                <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
+              </button>
+              <a href="#prompts" class={btnOutlineLg}>New project</a>
             </div>
-
             <div class="home-hero-links">
-              <a href="#prompts" class="home-hero-link">
-                New project prompts <span aria-hidden="true">↓</span>
-              </a>
-              <a href="#demo" class="home-hero-link">
-                See a live island <span aria-hidden="true">↓</span>
-              </a>
-              <a href="/guide/getting-started/installation" class="home-hero-link">
-                Manual setup <span aria-hidden="true">→</span>
-              </a>
+              <details class="home-prompt-details">
+                <summary>View prompt</summary>
+                <p id="setup-prompt" data-copy-label>{DEFAULT_PROMPT}</p>
+              </details>
+              <a href="#demo">Live demo ↓</a>
+              <a href="/guide/getting-started/agents">Agent guide →</a>
             </div>
           </div>
 
@@ -218,40 +190,9 @@ const outlineBadge = badge({ variant: "outline" });
                 </p>
                 <div class="home-demo-links">
                   <a href="/guide/ui/create" class="home-band-link">Build components →</a>
-                  <a href="/reference/ilha" class="home-band-link">API reference →</a>
-                </div>
-              </div>
-
-              <div class="home-demo-prompt">
-                <div class="home-demo-prompt-head">
-                  <p class="home-demo-prompt-label">Build this board with your agent</p>
-                  <a href="/guide/getting-started/agents" class="home-band-link">
-                    Agent guide <span aria-hidden="true">→</span>
+                  <a href="/guide/getting-started/agents#build-a-feature" class="home-band-link">
+                    Recreate the board →
                   </a>
-                </div>
-                <p id="tide-prompt" class="home-demo-prompt-text" data-copy-label>{TIDE_PROMPT}</p>
-                <div class="home-demo-prompt-foot">
-                  <button
-                    type="button"
-                    class="home-demo-copy"
-                    data-copy-command
-                    data-copy-source="tide-prompt"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.8"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <rect x="9" y="9" width="11" height="11" rx="2"></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                    <span>Copy tide prompt</span>
-                    <span data-copy-feedback aria-live="polite" aria-atomic="true"></span>
-                  </button>
                 </div>
               </div>
             </div>
@@ -271,8 +212,7 @@ const outlineBadge = badge({ variant: "outline" });
               Most of your page is HTML. Keep it that way.
             </h2>
             <p class="home-lede">
-              Use Ilha when you want server HTML plus a few interactive regions, not a full client
-              app by default. Four steps cover the whole mental model.
+              A product grid can stay static while the cart responds to every click.
             </p>
             <ol class="home-steps">
               {
@@ -362,15 +302,27 @@ const outlineBadge = badge({ variant: "outline" });
             </div>
           </div>
 
-          <div class="home-feature-list">
+          <div class="home-features-examples">
+            <div class="home-tab-list" role="group" aria-label="Core API examples">
+              {
+                features.map((feature, index) => (
+                  <label class="landing-tab" for={`home-core-${index}`}>
+                    <input
+                      type="radio"
+                      name="landing_core"
+                      class="landing-tab-input"
+                      id={`home-core-${index}`}
+                      checked={index === 0}
+                    />
+                    {feature.label}
+                  </label>
+                ))
+              }
+            </div>
             {
               features.map((feature, index) => (
-                <article class="home-feature" id={`feature-${feature.id}`}>
+                <article class="home-split home-feature" id={`feature-${feature.id}`} data-panel={index}>
                   <div class="home-feature-copy">
-                    <p class="home-feature-meta">
-                      <span class="home-feature-number">0{index + 1}</span>
-                      <span class={outlineBadge}>{feature.label}</span>
-                    </p>
                     <h3 class="home-feature-title">{feature.title}</h3>
                     <p class="home-lede">{feature.description}</p>
                     <ul class="home-checks">
@@ -400,23 +352,21 @@ const outlineBadge = badge({ variant: "outline" });
 
       <!-- 05 — Playground -->
       <section class="home-playground" aria-labelledby="home-playground-title">
-        <div class="home-shell home-playground-grid">
-          <div class="home-playground-copy">
+        <div class="home-shell home-split home-split-reverse">
+          <div class="home-split-copy">
             <p class="home-kicker">
               <span class="home-kicker-index">05</span>
               Try it in the browser
             </p>
             <h2 id="home-playground-title" class="home-section-title">
-              Edit the tasks island. Run it without installing anything.
+              Try a working task list.
             </h2>
             <p class="home-lede">
-              The playground compiles Ilha in your browser. Change the task list, add a derived
-              <code>Atom.map</code>, or swap the JSX — then open the same snippet in a fresh tab.
+              Add a task or check one off. The remaining count updates as you go.
+              Open the playground to edit the code.
             </p>
-            <div class="home-actions">
-              <a href="/guide/getting-started/agents" class={btnOutline}>
-                Build with an agent
-              </a>
+            <div class="landing-preview-run">
+              <Preview code={PREVIEW_CODE} size="lg" activate="click" />
             </div>
           </div>
 
@@ -438,19 +388,14 @@ const outlineBadge = badge({ variant: "outline" });
                 Open playground <span aria-hidden="true">↗</span>
               </a>
             </div>
-            <div class="landing-preview-split">
-              <div class="landing-preview-code font-mono" set:html={previewHtml} />
-              <div class="landing-preview-run">
-                <Preview code={PREVIEW_CODE} size="lg" activate="click" />
-              </div>
-            </div>
+            <div class="landing-code font-mono" set:html={previewHtml} />
           </div>
         </div>
       </section>
 
       <!-- 06 — Extras -->
       <section class="home-extras" aria-labelledby="home-extras-title">
-        <div class="home-shell home-split home-split-reverse">
+        <div class="home-shell home-split">
           <div class="home-split-copy">
             <p class="home-kicker">
               <span class="home-kicker-index">06</span>
@@ -513,66 +458,27 @@ const outlineBadge = badge({ variant: "outline" });
               Start a project
             </p>
             <h2 id="home-start-title" class="home-section-title">
-              Set up a project with your agent.
+              Start with Ilha.
             </h2>
             <p class="home-lede">
-              Choose a starting point, then copy the setup prompt for your agent or run the command
-              in your terminal.
+              Create a Void app, start an Astro site, or add Ilha to an existing project.
+              Copy the setup prompt for your agent or run the command yourself.
             </p>
             <div class="home-inline-links">
               <a href="/guide/getting-started/agents" class="home-text-link">
                 Agent guide →
               </a>
-              <a href="/guide/getting-started/installation" class="home-text-link">
-                Manual setup →
-              </a>
+              <a href="/skill.md" class="home-text-link">skill.md</a>
+              <a href="/llms.txt" class="home-text-link">llms.txt</a>
               <a href="/guide/resources/showcase" class="home-text-link">Showcase →</a>
             </div>
           </div>
           <div class="landing-window home-start-window">
-            <div class="landing-window-bar">
-              <span class="landing-dot"></span>
-              <span class="landing-dot"></span>
-              <span class="landing-dot"></span>
-              <span class="landing-window-title font-mono">agent prompt</span>
-            </div>
-            <div class="home-start-form">
-              <ProjectCreatorForm client:load />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Closing -->
-      <section class="home-close" aria-labelledby="home-close-title">
-        <div class="home-shell home-close-inner">
-          <p class="home-kicker">
-            <span class="home-kicker-index">→</span>
-            Ready to build?
-          </p>
-          <h2 id="home-close-title" class="home-section-title home-close-title">
-            Start with one island.
-          </h2>
-          <p class="home-lede">
-            Pick a project, copy the prompt, and ask your agent to show what works before and after hydration.
-          </p>
-          <div class="home-actions">
-            <a href="#prompts" class={btnPrimaryLg}>Choose a prompt</a>
-            <a href="/guide/getting-started/agents" class={btnOutlineLg}>
-              Read the agent guide
-            </a>
-          </div>
-          <div class="home-close-links">
-            <a href="/skill.md" class="home-text-link">skill.md</a>
-            <a href="/llms.txt" class="home-text-link">llms.txt</a>
-            <a href="/guide/getting-started/installation" class="home-text-link">Manual setup</a>
-            <a href="/reference/ilha" class="home-text-link">API reference</a>
-            <a href="/guide/ui/ui-sdk" class="home-text-link">UI SDK</a>
+            <ProjectCreatorForm client:load />
           </div>
         </div>
       </section>
     </div>
-
   </div>
 
   <div slot="footer" class="home-page">

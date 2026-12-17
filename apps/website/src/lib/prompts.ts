@@ -8,14 +8,6 @@ export const DEFAULT_PROMPT = `Set up Ilha in this project.
 
 When you're done, ask me what I'd like to build.`;
 
-export const TIDE_PROMPT = `Build a tide board island with Ilha.
-
-1. Read https://ilha.build/skill.md and https://ilha.build/guide/ui/ui-sdk.md. Inspect the project before changing files and use its existing package manager and styles.
-2. Install ilha, effect, @ilha/ui-sdk, @ui-sdk/core, and coatx if they are missing. Set jsxImportSource to "ilha" for TSX and add the coatx CSS imports needed by @ilha/ui-sdk.
-3. Create a tide-board component with two atoms (station and units) and sample data for three stations. Render the first station on the server and hydrate only the island.
-4. Use @ilha/ui-sdk for station selection and a metric/imperial switch. Verify keyboard navigation and unit conversion.
-5. Run the project's checks or build and make sure they pass.`;
-
 export const starterPrompt = (
   template: "app" | "website" | "existing",
   name = "my-app"
