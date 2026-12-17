@@ -368,13 +368,62 @@
   text-decoration-color: currentColor;
 }
 
+.home-prompt-summary {
+  margin: 0;
+  color: var(--home-ink);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+
+.home-prompt-details {
+  min-width: 0;
+}
+
+.home-prompt-details > summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--home-ocean);
+  font-family: var(--home-mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.home-prompt-details > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.26em;
+}
+
+.home-prompt-details > summary:focus-visible {
+  outline: 2px solid var(--home-ocean);
+  outline-offset: 2px;
+  border-radius: 0.2rem;
+}
+
+.home-prompt-details[open] > summary {
+  margin-bottom: 0.7rem;
+}
+
 .home-prompt-text {
   margin: 0;
+  min-width: 0;
   color: var(--home-ink);
   font-family: var(--home-sans);
   font-size: 0.9375rem;
   line-height: 1.65;
+  overflow-wrap: anywhere;
   text-wrap: pretty;
+  white-space: pre-wrap;
+}
+
+.home-prompt-details > .home-prompt-text {
+  max-height: 22rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--home-line);
+  overflow-y: auto;
 }
 
 .home-prompt-foot {
@@ -2115,6 +2164,10 @@
   }
 
   .home-prompt-text {
+    font-size: 0.9rem;
+  }
+
+  .home-prompt-summary {
     font-size: 0.9rem;
   }
 

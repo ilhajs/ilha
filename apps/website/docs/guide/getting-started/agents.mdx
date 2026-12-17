@@ -1,42 +1,78 @@
 ---
 title: Get started
-description: Copy a prompt to add Ilha to an existing project, scaffold a Void app or Astro site, build a feature, and verify it.
+description: Copy a setup prompt for an existing project, a new Void app, or an Astro site.
 ---
 
-Pick the prompt that fits your project and paste it into your coding agent. Change the example feature to the one you want.
+Copy a prompt and paste it into your coding agent. Each one reads [skill.md](/skill.md), inspects the project, installs Ilha, sets up one SSR-rendered hydrated island, and runs the checks.
 
-For context, give your agent [Ilha’s skill](/skill.md) or the [docs index](/llms.txt). Each guide also has a Markdown version: append `.md` to its path.
+The prompts use your agent's normal file, shell, and test tools. Nothing else is installed. Start with [llms.txt](/llms.txt) for every page, or add `.md` to any docs URL for its Markdown mirror.
 
 ## Existing project
 
-Use this when the repository already has its framework, styles, and package manager. The agent inspects the project first, then adds one isolated island.
+Use this when the repository already has its framework, styles, and package manager. The agent inspects the project, installs Ilha, and wires one local island.
 
 ```text
-Read https://ilha.build/skill.md and inspect this project. Add a bookmark toggle with Ilha. Render the article as HTML and hydrate only the toggle. Use the existing styles and package manager. Test it with the keyboard and run the project checks.
+Set up Ilha in this project.
+
+1. Read https://ilha.build/skill.md and https://ilha.build/guide/getting-started/installation.md. Inspect the project before changing files and use its existing package manager, framework, and styles.
+2. Install ilha and effect with the project's package manager. Add @ilha/astro for an Astro app or @ilha/void for a Void app. If the project uses JSX/TSX for Ilha components, set jsxImportSource to "ilha" in the tsconfig scope that renders them.
+3. Add one small server-rendered island: render it with renderToString() (or the framework integration) and hydrate it with mount(..., { hydrate: true }). Keep it local: one component file and one hydration entry.
+4. Add a short note to AGENTS.md, creating it if needed: before using Ilha, read /skill.md; keep HTML server-rendered, hydrate only interactive islands, and use Ilha atoms for state.
+5. Run the project's checks or build and make sure they pass.
+
+When you're done, ask me what I'd like to build.
 ```
 
 ## New Void app
 
-Creates a VICE app template (Void + Ilha + Effect, with file routes, loaders, actions, islands, D1, and PWA). Rename `./my-app` in the prompt if you want another directory.
+Creates a VICE app template (Void + Ilha + Effect, with file routes, loaders, actions, islands, D1, and PWA). Change `./my-app` if you want another directory.
 
 ```text
-Read https://ilha.build/skill.md. Create a Void app in ./my-app using the VICE app template and the workspace package manager. Stop if the directory already exists. Follow the generated AGENTS.md. Build a task list with a filter for open tasks. Render the list as HTML and hydrate only the interactive island with Ilha. Test filtering and clearing with the keyboard, then run the checks and build. Report the results.
+Set up a Void Ilha app in this folder.
+If the folder is empty, create the project first:
+npm create vice ./my-app -- --template app
+If the folder is not empty, ask me before changing or overwriting files.
+
+1. Install dependencies with the project's package manager. Read https://ilha.build/skill.md and the template's generated AGENTS.md before editing.
+2. Confirm jsxImportSource is set to "ilha" for TSX. Render one server-side island with renderToString() and hydrate it with mount(..., { hydrate: true }).
+3. Keep the example small and local: render the page on the server and hydrate only the interactive island.
+4. Add or keep a short note in AGENTS.md: before using Ilha, read /skill.md; keep HTML server-rendered, hydrate only interactive islands, and use Ilha atoms for state.
+5. Run the project's checks and build and make sure they pass.
+
+When you're done, ask me what I'd like to build.
 ```
 
 ## New Astro site
 
-Creates a VICE website template (Astro + `@ilha/astro`, with prerendered pages and Ilha islands). Rename `./my-site` if you want another directory.
+Creates a VICE website template (Astro + `@ilha/astro`, with prerendered pages and Ilha islands). Change `./my-site` if you want another directory.
 
 ```text
-Read https://ilha.build/skill.md. Create an Astro website in ./my-site using the VICE website template and the workspace package manager. Stop if the directory already exists. Follow the generated AGENTS.md. Build a reading list with a search field that filters titles. Render the list as HTML and hydrate only the interactive island with Ilha. Test filtering and clearing with the keyboard, then run the checks and build. Report the results.
+Set up an Astro Ilha site in this folder.
+If the folder is empty, create the project first:
+npm create vice ./my-site -- --template website
+If the folder is not empty, ask me before changing or overwriting files.
+
+1. Install dependencies with the project's package manager. Read https://ilha.build/skill.md and the template's generated AGENTS.md before editing.
+2. Confirm jsxImportSource is set to "ilha" for TSX. Render one server-side island with renderToString() and hydrate it with mount(..., { hydrate: true }).
+3. Keep the example small and local: render the page on the server and hydrate only the interactive island.
+4. Add or keep a short note in AGENTS.md: before using Ilha, read /skill.md; keep HTML server-rendered, hydrate only interactive islands, and use Ilha atoms for state.
+5. Run the project's checks and build and make sure they pass.
+
+When you're done, ask me what I'd like to build.
 ```
 
 ## Build a feature
 
-Make the task concrete: name the data, the components, and the behavior to verify. This prompt exercises `@ilha/ui-sdk` with a server-rendered board and one hydrated island.
+Once setup passes, give the agent a concrete component brief. This prompt exercises `@ilha/ui-sdk` with a server-rendered board and one hydrated island.
 
 ```text
-Build a tide board with Ilha using sample data for three stations. Read https://ilha.build/guide/ui/ui-sdk.md first. Use @ilha/ui-sdk for station selection and a metric/imperial switch. Render the first station on the server and hydrate only the board. Verify keyboard navigation and unit conversions.
+Build a tide board island with Ilha.
+
+1. Read https://ilha.build/skill.md and https://ilha.build/guide/ui/ui-sdk.md. Inspect the project before changing files and use its existing package manager and styles.
+2. Install ilha, effect, @ilha/ui-sdk, @ui-sdk/core, and coatx if they are missing. Set jsxImportSource to "ilha" for TSX and add the coatx CSS imports needed by @ilha/ui-sdk.
+3. Create a tide-board component with two atoms (station and units) and sample data for three stations. Render the first station on the server and hydrate only the island.
+4. Use @ilha/ui-sdk for station selection and a metric/imperial switch. Verify keyboard navigation and unit conversion.
+5. Run the project's checks or build and make sure they pass.
 ```
 
 ## Verify the result

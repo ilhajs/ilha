@@ -100,13 +100,19 @@ const outlineBadge = badge({ variant: "outline" });
                   <a href="/llms.txt">llms.txt</a>
                 </p>
               </div>
-              <p id="bookmark-prompt" class="home-prompt-text" data-copy-label>{DEFAULT_PROMPT}</p>
+              <p class="home-prompt-summary">
+                Paste this into your agent. It inspects the project, installs Ilha, wires one SSR-rendered island, and runs the checks.
+              </p>
+              <details class="home-prompt-details">
+                <summary>View setup instructions</summary>
+                <p id="setup-prompt" class="home-prompt-text" data-copy-label>{DEFAULT_PROMPT}</p>
+              </details>
               <div class="home-prompt-foot">
                 <button
                   type="button"
                   class={`${btnPrimaryLg} home-copy-prompt`}
                   data-copy-command
-                  data-copy-source="bookmark-prompt"
+                  data-copy-source="setup-prompt"
                 >
                   <svg
                     class="home-copy-icon"
@@ -507,10 +513,11 @@ const outlineBadge = badge({ variant: "outline" });
               Start a project
             </p>
             <h2 id="home-start-title" class="home-section-title">
-              Hand your agent the first prompt.
+              Set up a project with your agent.
             </h2>
             <p class="home-lede">
-              Copy a prompt for your agent, or use the command below it to start from your terminal.
+              Choose a starting point, then copy the setup prompt for your agent or run the command
+              in your terminal.
             </p>
             <div class="home-inline-links">
               <a href="/guide/getting-started/agents" class="home-text-link">

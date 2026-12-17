@@ -6,7 +6,15 @@ description: Install ilha, or scaffold a Void app or Astro website with VICE.
 For a prompt-first setup, copy one from [Get started](/guide/getting-started/agents): an existing project, a Void app, or an Astro site. For an existing app that only needs the library wired in, use this prompt:
 
 ```text
-Read https://ilha.build/skill.md and https://ilha.build/guide/getting-started/installation.md. Install ilha and effect with this project's package manager, set jsxImportSource to ilha, and render one server component with atom() and renderToString(). Add a hydration entry with mount(..., { hydrate: true }) and a note on where it belongs. Do not refactor unrelated files.
+Set up Ilha in this project.
+
+1. Read https://ilha.build/skill.md and https://ilha.build/guide/getting-started/installation.md. Inspect the project before changing files and use its existing package manager, framework, and styles.
+2. Install ilha and effect with the project's package manager. Add @ilha/astro for an Astro app or @ilha/void for a Void app. If the project uses JSX/TSX for Ilha components, set jsxImportSource to "ilha" in the tsconfig scope that renders them.
+3. Add one small server-rendered island: render it with renderToString() (or the framework integration) and hydrate it with mount(..., { hydrate: true }). Keep it local: one component file and one hydration entry.
+4. Add a short note to AGENTS.md, creating it if needed: before using Ilha, read /skill.md; keep HTML server-rendered, hydrate only interactive islands, and use Ilha atoms for state.
+5. Run the project's checks or build and make sure they pass.
+
+When you're done, ask me what I'd like to build.
 ```
 
 The rest of this page is the manual path when you want to run commands yourself.
