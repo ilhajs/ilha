@@ -18,7 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
-      # Void requires Node.js 24.21 or newer to build the template.
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -37,9 +36,6 @@ jobs:
 
       - name: Build packages
         run: bun run build
-
-      - name: Build templates
-        run: bun run --filter './templates/*' build
 
       - name: Check
         run: bun run check

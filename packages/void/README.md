@@ -49,7 +49,7 @@ export default function Home({ title }: { title: string }) {
 
 Name a page `*.island.tsx` for static HTML, and import components `with { island: "visible" }` to hydrate only those.
 
-Scaffold an app with `npx giget@latest gh:ilhajs/ilha/templates/void`.
+Scaffold a VICE app with `npx create-vice@latest my-app --template app --pm npm` (or `bunx create-vice@latest my-app --template app --pm bun`). The [VICE builder](https://ryuzcorp.com/vice/new/) can also configure one in the browser.
 
 ---
 

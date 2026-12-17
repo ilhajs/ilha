@@ -6,15 +6,16 @@ import { atom, mount } from "ilha";
 
 const ProjectCreatorLike = () => {
   const name = atom("");
-  const template = atom<"vite-spa" | "void">("vite-spa");
+  const template = atom<"app" | "website">("app");
   const useBun = atom(false);
 
   const createCommand = atom(
     Atom.transform(template.atom, (get, templateAtom) => {
       const packageManager = get(useBun.atom) ? "bunx" : "npx";
+      const pm = get(useBun.atom) ? "bun" : "npm";
       const projectName = get(name.atom) ? ` ${get(name.atom)}` : "";
 
-      return `${packageManager} giget@latest gh:ilhajs/ilha/templates/${get(templateAtom)}${projectName}`;
+      return `${packageManager} create-vice@latest${projectName} --template ${get(templateAtom)} --pm ${pm}`;
     })
   );
 
@@ -29,25 +30,25 @@ const ProjectCreatorLike = () => {
           name.set((target as HTMLInputElement).value);
         }}
       />
-      <label data-vite-label>
+      <label data-app-label>
         <input
           type="radio"
           name="template"
-          value="vite-spa"
-          checked={template() === "vite-spa"}
-          onchange={() => template.set("vite-spa")}
+          value="app"
+          checked={template() === "app"}
+          onchange={() => template.set("app")}
         />
-        vite
+        app
       </label>
-      <label data-void-label>
+      <label data-website-label>
         <input
           type="radio"
           name="template"
-          value="void"
-          checked={template() === "void"}
-          onchange={() => template.set("void")}
+          value="website"
+          checked={template() === "website"}
+          onchange={() => template.set("website")}
         />
-        void
+        website
       </label>
       <button data-bun type="button" onclick={() => useBun.set(true)}>
         bun
@@ -82,8 +83,8 @@ const toggleRound = async (
     return;
   }
 
-  await clickLabel(el, "[data-void-label]", "void");
-  await clickLabel(el, "[data-vite-label]", "vite-spa");
+  await clickLabel(el, "[data-website-label]", "--template website");
+  await clickLabel(el, "[data-app-label]", "--template app");
   await toggleRound(el, remaining - 1);
 };
 
@@ -95,7 +96,7 @@ test("derived command survives repeated template toggles", async () => {
 
   const cmd = () => el.querySelector("[data-cmd]")?.textContent ?? "";
 
-  expect(cmd()).toContain("vite-spa");
+  expect(cmd()).toBe("npx create-vice@latest --template app --pm npm");
 
   await toggleRound(el, 5);
 
@@ -107,7 +108,7 @@ test("derived command survives repeated template toggles", async () => {
 
   bunBtn.click();
   await Bun.sleep(5);
-  expect(cmd()).toMatch(/^bunx /u);
+  expect(cmd()).toBe("bunx create-vice@latest --template app --pm bun");
 
   const nameInput = el.querySelector("[data-name]");
 
@@ -118,7 +119,7 @@ test("derived command survives repeated template toggles", async () => {
   nameInput.value = "my-app";
   nameInput.dispatchEvent(new Event("input", { bubbles: true }));
   await Bun.sleep(5);
-  expect(cmd()).toContain(" my-app");
+  expect(cmd()).toBe("bunx create-vice@latest my-app --template app --pm bun");
 
   unmount();
   el.remove();

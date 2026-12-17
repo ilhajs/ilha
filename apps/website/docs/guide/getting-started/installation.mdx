@@ -1,25 +1,28 @@
 ---
 title: Installation
-description: Install ilha and start from the official Void template.
+description: Install ilha, or scaffold a Void app or Astro website with VICE.
 ---
 
-Install ilha with your package manager. For a new project, start from the template so routing, rendering, and hydration are already wired.
+Add ilha to an existing project with your package manager, or start from a VICE template so routing, rendering, and hydration are already wired.
 
-## Install
+## Templates
+
+| Template | Stack | Command |
+| --- | --- | --- |
+| App | Void + Ilha + Effect, with file routes, server loaders and actions, islands, D1, and PWA | `npx create-vice@latest my-app --template app --pm npm` |
+| Website | Astro + `@ilha/astro`, with prerendered pages and Ilha islands | `npx create-vice@latest my-site --template website --pm npm` |
+
+With Bun, use `bunx create-vice@latest my-app --template app --pm bun` or `bunx create-vice@latest my-site --template website --pm bun`. To configure either starter in the browser, open the [VICE builder](https://ryuzcorp.com/vice/new/). See [Void](/guide/void) and [Astro](/guide/astro) for the integrations.
+
+## Manual install
+
+To add Ilha to an existing project instead:
 
 ```package-install
 npm i ilha effect
 ```
 
 `effect` is a peer dependency. Ilha atoms and streams sit on Effect.
-
-## Templates
-
-| Template | Command |
-| --- | --- |
-| [Void](https://github.com/ilhajs/ilha/tree/main/templates/void) | `npx giget@latest gh:ilhajs/ilha/templates/void` |
-
-The Void template is a server-rendered app with file routes, a loader, an action, and an island page. See [Void](/guide/void).
 
 ## Requirements
 

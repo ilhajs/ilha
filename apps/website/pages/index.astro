@@ -454,10 +454,10 @@ const outlineBadge = badge({ variant: "outline" });
               Start a project
             </p>
             <h2 id="home-start-title" class="home-section-title">
-              Scaffold a starter in one command.
+              Scaffold a VICE project in one command.
             </h2>
             <p class="home-lede">
-              Name your project and copy the command to start with Ilha and Void.
+              Pick a template, name your project, and copy the create-vice command.
             </p>
             <div class="home-inline-links">
               <a href="/guide/getting-started/installation" class="home-text-link">
@@ -474,10 +474,10 @@ const outlineBadge = badge({ variant: "outline" });
               <span class="landing-dot"></span>
               <span class="landing-dot"></span>
               <span class="landing-dot"></span>
-              <span class="landing-window-title font-mono">create your project</span>
+              <span class="landing-window-title font-mono">create-vice</span>
             </div>
             <div class="home-start-form">
-              <ProjectCreatorForm client:only="@ilha/astro" />
+              <ProjectCreatorForm client:load />
             </div>
           </div>
         </div>
