@@ -11,11 +11,13 @@ const ProjectCreatorLike = () => {
 
   const createCommand = atom(
     Atom.transform(template.atom, (get, templateAtom) => {
-      const packageManager = get(useBun.atom) ? "bunx" : "npx";
-      const pm = get(useBun.atom) ? "bun" : "npm";
+      const useBunValue = get(useBun.atom);
+      const pm = useBunValue ? "bun" : "npm";
+      const runner = useBunValue ? "bun" : "npm";
       const projectName = get(name.atom) ? ` ${get(name.atom)}` : "";
+      const separator = useBunValue ? "" : " --";
 
-      return `${packageManager} create-vice@latest${projectName} --template ${get(templateAtom)} --pm ${pm}`;
+      return `${runner} create vice${projectName}${separator} --template ${get(templateAtom)} --pm ${pm}`;
     })
   );
 
@@ -96,19 +98,9 @@ test("derived command survives repeated template toggles", async () => {
 
   const cmd = () => el.querySelector("[data-cmd]")?.textContent ?? "";
 
-  expect(cmd()).toBe("npx create-vice@latest --template app --pm npm");
+  expect(cmd()).toBe("npm create vice -- --template app --pm npm");
 
   await toggleRound(el, 5);
-
-  const bunBtn = el.querySelector("[data-bun]");
-
-  if (!(bunBtn instanceof HTMLButtonElement)) {
-    throw new TypeError("[data-bun] missing");
-  }
-
-  bunBtn.click();
-  await Bun.sleep(5);
-  expect(cmd()).toBe("bunx create-vice@latest --template app --pm bun");
 
   const nameInput = el.querySelector("[data-name]");
 
@@ -119,7 +111,22 @@ test("derived command survives repeated template toggles", async () => {
   nameInput.value = "my-app";
   nameInput.dispatchEvent(new Event("input", { bubbles: true }));
   await Bun.sleep(5);
-  expect(cmd()).toBe("bunx create-vice@latest my-app --template app --pm bun");
+  expect(cmd()).toBe("npm create vice my-app -- --template app --pm npm");
+
+  const bunBtn = el.querySelector("[data-bun]");
+
+  if (!(bunBtn instanceof HTMLButtonElement)) {
+    throw new TypeError("[data-bun] missing");
+  }
+
+  bunBtn.click();
+  await Bun.sleep(5);
+  expect(cmd()).toBe("bun create vice my-app --template app --pm bun");
+
+  nameInput.value = "";
+  nameInput.dispatchEvent(new Event("input", { bubbles: true }));
+  await Bun.sleep(5);
+  expect(cmd()).toBe("bun create vice --template app --pm bun");
 
   unmount();
   el.remove();

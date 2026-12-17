@@ -66,10 +66,11 @@ export const ProjectCreatorForm = () => {
       return "";
     }
 
-    const runner = packageManager() === "bun" ? "bunx" : "npx";
+    const pm = packageManager();
+    const separator = pm === "npm" ? " --" : "";
 
     // A bare directory such as "add" or "list" would select a VICE subcommand.
-    return `${runner} create-vice@latest ./${projectName()} --template ${template()} --pm ${packageManager()}`;
+    return `${pm} create vice ./${projectName()}${separator} --template ${template()} --pm ${pm}`;
   };
 
   return (
