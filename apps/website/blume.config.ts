@@ -139,20 +139,6 @@ export default defineConfig({
         label: "Reference",
         root: "/reference",
       },
-      {
-        items: [
-          {
-            items: [
-              "/tutorial/counter/atom",
-              "/tutorial/counter/events",
-              "/tutorial/counter/ssr",
-            ],
-            label: "Build a counter",
-          },
-        ],
-        label: "Tutorial",
-        root: "/tutorial",
-      },
     ],
     tabs: [
       {
@@ -161,7 +147,6 @@ export default defineConfig({
         path: "/guide",
       },
       { href: "/reference/ilha", label: "Reference", path: "/reference" },
-      { href: "/tutorial/counter/atom", label: "Tutorial", path: "/tutorial" },
     ],
   },
   // Blume enables @astrojs/react for any `.tsx` in the project, and its React
