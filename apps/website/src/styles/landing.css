@@ -1643,6 +1643,96 @@
   padding: clamp(1rem, 2.5vw, 1.5rem);
 }
 
+.home-creator {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.home-creator-options {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+@media (min-width: 520px) {
+  .home-creator-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.home-page .home-creator-copy {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 0.75rem 0.85rem;
+  white-space: normal;
+  text-align: left;
+}
+
+.home-creator-copy img {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+}
+
+.home-creator-copy code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--home-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.home-creator-feedback {
+  flex: none;
+  color: var(--nb-success-foreground, var(--home-ocean));
+  font-family: var(--home-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.home-creator-feedback:empty {
+  display: none;
+}
+
+.home-creator-empty {
+  margin: 0;
+  padding: 0.75rem 0.85rem;
+  border: 1px dashed var(--home-line-strong);
+  border-radius: 0.75rem;
+  color: var(--home-muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.home-creator-builder {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--home-ink);
+  font-size: 0.875rem;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--home-ocean);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.28em;
+  transition: color 140ms ease;
+}
+
+.home-creator-builder:hover {
+  color: var(--home-ocean);
+}
+
 /* ---- Closing CTA ------------------------------------------ */
 
 .home-close {

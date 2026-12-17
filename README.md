@@ -178,9 +178,14 @@ Emit a `data-ilha` host, load your client module, and call `mount()`. Ilha does 
 
 ## Start from a template
 
-| Template | Create |
-| --- | --- |
-| [Void](https://github.com/ilhajs/ilha/tree/main/templates/void) | `npx giget@latest gh:ilhajs/ilha/templates/void` |
+Scaffold a starter with [VICE](https://ryuzcorp.com/vice/):
+
+| Template | Stack | Create |
+| --- | --- | --- |
+| App | Void + Ilha + Effect | `npx create-vice@latest my-app --template app --pm npm` |
+| Website | Astro + `@ilha/astro` | `npx create-vice@latest my-site --template website --pm npm` |
+
+With Bun, use `bunx create-vice@latest my-app --template app --pm bun` (or `--template website`). Configure either starter in the browser with the [VICE builder](https://ryuzcorp.com/vice/new/). To add Ilha to an existing project instead, follow [Quick start](#quick-start).
 
 ## Packages
 

@@ -1,26 +1,79 @@
 import { Input } from "@ilha/ui-sdk/input";
-import { Switch, SwitchThumb } from "@ilha/ui-sdk/switch";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ilha/ui-sdk/segmented-control";
 import { button } from "coatx/button";
-import { field, fieldLabel } from "coatx/field";
+import { field, fieldDescription, fieldError, fieldLabel } from "coatx/field";
 import { input } from "coatx/input";
-import { switchRoot, switchThumb } from "coatx/switch";
+import {
+  segmentedControl,
+  segmentedControlItem,
+} from "coatx/segmented-control";
 import { atom } from "ilha";
+
+import {
+  DEFAULT_PROJECT_NAME,
+  VICE_BUILDER_URL,
+} from "../../lib/landing-const";
 
 const copyButton = button({ variant: "outline" });
 
+type TemplateName = "app" | "website";
+
+type PackageManager = "npm" | "bun";
+
+const PROJECT_NAME_PATTERN = /^[a-z0-9][a-z0-9._-]{0,213}$/u;
+
+const isTemplateName = (value: string | null): value is TemplateName =>
+  value === "app" || value === "website";
+
+const isPackageManager = (value: string | null): value is PackageManager =>
+  value === "npm" || value === "bun";
+
+const templateOptions = [
+  { value: "app", label: "App", description: "Void, Ilha, Effect, D1, PWA" },
+  {
+    value: "website",
+    label: "Website",
+    description: "Astro + @ilha/astro",
+  },
+] as const;
+
+const packageManagerOptions = [
+  { value: "npm", label: "npm" },
+  { value: "bun", label: "Bun" },
+] as const;
+
 export const ProjectCreatorForm = () => {
-  const name = atom("");
-  const useBun = atom(false);
+  const name = atom(DEFAULT_PROJECT_NAME);
+  const template = atom<TemplateName>("app");
+  const packageManager = atom<PackageManager>("npm");
+
+  const projectName = () => name().trim();
+  const validName = () => PROJECT_NAME_PATTERN.test(projectName());
+
+  const nameError = () => {
+    if (!projectName()) {
+      return "Enter a project name.";
+    }
+
+    return "Use lowercase letters, numbers, dots, hyphens, or underscores, starting with a letter or number (max 214 characters).";
+  };
 
   const command = () => {
-    const packageManager = useBun() ? "bunx" : "npx";
-    const projectName = name().trim();
+    if (!validName()) {
+      return "";
+    }
 
-    return `${packageManager} giget@latest gh:ilhajs/ilha/templates/void${projectName ? ` ${projectName}` : ""}`;
+    const runner = packageManager() === "bun" ? "bunx" : "npx";
+
+    // A bare directory such as "add" or "list" would select a VICE subcommand.
+    return `${runner} create-vice@latest ./${projectName()} --template ${template()} --pm ${packageManager()}`;
   };
 
   return (
-    <div class="flex flex-col gap-4">
+    <div class="home-creator">
       <div class={field()}>
         <label class={fieldLabel()} for="project-name">
           Project name
@@ -28,46 +81,121 @@ export const ProjectCreatorForm = () => {
         <Input
           id="project-name"
           name="name"
-          class={input()}
-          placeholder="my-app"
+          class={input({ invalid: !validName() })}
+          placeholder={DEFAULT_PROJECT_NAME}
           value={name()}
+          aria-invalid={validName() ? "false" : "true"}
+          aria-describedby={
+            validName()
+              ? "project-name-description"
+              : "project-name-description project-name-error"
+          }
           onValueChange={(value) => name.set(value)}
         />
+        <p class={fieldDescription()} id="project-name-description">
+          Lowercase letters, numbers, dots, hyphens, or underscores.
+        </p>
+        {!validName() && (
+          <p class={fieldError()} id="project-name-error" role="alert">
+            {nameError()}
+          </p>
+        )}
       </div>
-      <label class="flex cursor-pointer items-center gap-2 text-sm">
-        <Switch
-          checked={useBun()}
-          onCheckedChange={(next) => useBun.set(next)}
-          class={(state) => switchRoot({ checked: state.checked, size: "sm" })}
-        >
-          <SwitchThumb
-            class={(state) =>
-              switchThumb({ checked: state.checked, size: "sm" })
+
+      <div class="home-creator-options">
+        <div class={field()}>
+          <span class={fieldLabel()} id="template-label">
+            Template
+          </span>
+          <SegmentedControl
+            aria-labelledby="template-label"
+            class={segmentedControl({ fullWidth: true })}
+            value={template()}
+            onValueChange={(next) => {
+              if (isTemplateName(next)) {
+                template.set(next);
+              }
+            }}
+          >
+            {templateOptions.map((option) => (
+              <SegmentedControlItem
+                key={option.value}
+                value={option.value}
+                class={(state) =>
+                  segmentedControlItem({ checked: state.checked })
+                }
+              >
+                {option.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+          <p class={fieldDescription()} aria-live="polite">
+            {
+              templateOptions.find((option) => option.value === template())
+                ?.description
             }
-          />
-        </Switch>
-        <span>Use Bun</span>
-      </label>
-      <button
-        type="button"
-        class={`${copyButton} w-full min-w-0 text-left`}
-        style={{ height: "auto", whiteSpace: "normal" }}
-        data-copy-command
-      >
-        <img src="/copy.svg" class="size-4 shrink-0" alt="" />
-        <code
-          class="min-w-0 flex-1 font-mono text-xs leading-relaxed font-normal break-all whitespace-pre-wrap"
-          data-copy-label
+          </p>
+        </div>
+
+        <div class={field()}>
+          <span class={fieldLabel()} id="package-manager-label">
+            Package manager
+          </span>
+          <SegmentedControl
+            aria-labelledby="package-manager-label"
+            class={segmentedControl({ fullWidth: true })}
+            value={packageManager()}
+            onValueChange={(next) => {
+              if (isPackageManager(next)) {
+                packageManager.set(next);
+              }
+            }}
+          >
+            {packageManagerOptions.map((option) => (
+              <SegmentedControlItem
+                key={option.value}
+                value={option.value}
+                class={(state) =>
+                  segmentedControlItem({ checked: state.checked })
+                }
+              >
+                {option.label}
+              </SegmentedControlItem>
+            ))}
+          </SegmentedControl>
+        </div>
+      </div>
+
+      {validName() ? (
+        <button
+          type="button"
+          class={`${copyButton} home-creator-copy`}
+          data-copy-command
+          data-copy-value={command()}
         >
-          {command()}
-        </code>
-        <span
-          class="shrink-0 font-mono text-[0.7rem] font-medium whitespace-nowrap text-[var(--nb-success-foreground)] empty:hidden"
-          data-copy-feedback
-          aria-live="polite"
-          aria-atomic="true"
-        ></span>
-      </button>
+          <img src="/copy.svg" alt="" />
+          <code data-copy-label>{command()}</code>
+          <span
+            class="home-creator-feedback"
+            data-copy-feedback
+            aria-live="polite"
+            aria-atomic="true"
+          ></span>
+        </button>
+      ) : (
+        <p class="home-creator-empty">
+          The command appears once the project name is valid.
+        </p>
+      )}
+
+      <a
+        class="home-creator-builder"
+        href={VICE_BUILDER_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Open the full builder <span aria-hidden="true">↗</span>
+      </a>
     </div>
   );
 };

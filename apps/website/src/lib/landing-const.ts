@@ -1,13 +1,15 @@
 export const URLS = {
   DISCORD: "https://discord.gg/WnVTMCTz74",
   GITHUB: "https://github.com/ilhajs/ilha",
-  SANDBOX:
-    "https://stackblitz.com/github/ilhajs/ilha/tree/main/templates/{template}",
   X_COM: "https://x.com/ilha_js",
 } as const;
 
+export const VICE_BUILDER_URL = "https://ryuzcorp.com/vice/new/";
+
+export const DEFAULT_PROJECT_NAME = "my-app";
+
 export const DEFAULT_INSTALL_COMMAND =
-  "npx giget@latest gh:ilhajs/ilha/templates/void my-app";
+  "npx create-vice@latest my-app --template app --pm npm";
 
 export const META_DESCRIPTION =
   "Render HTML on the server with Ilha and Effect. Send JavaScript only to interactive islands.";

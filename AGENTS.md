@@ -3,7 +3,7 @@
 ## Project overview
 
 - Ilha is a tiny, isomorphic web UI library built around the islands architecture — ship minimal JavaScript, hydrate only what matters.
-- It is a Bun monorepo containing six packages (`ilha`, `@ilha/model`, `@ilha/ui-sdk`, `@ilha/void`, `@ilha/astro`, `@ilha/devtools`), one documentation app (`apps/website`), and scaffolding templates (`templates/`).
+- It is a Bun monorepo containing six packages (`ilha`, `@ilha/model`, `@ilha/ui-sdk`, `@ilha/void`, `@ilha/astro`, `@ilha/devtools`) and one documentation app (`apps/website`).
 - The core package (`packages/ilha`) implements islands as function components with order-based reactive primitives: signal-based reactivity, SSR rendering, DOM hydration, and a JSX runtime — no virtual DOM, no compiler.
 - `@ilha/void` integrates Ilha with Void: it renders and hydrates Void pages, layouts, forms, and islands. Void owns routing, loaders, actions, and deployment.
 - The documentation site (`apps/website`) is built with Blume, Ilha, and Areia. It prerenders to static HTML and is deployed to GitHub Pages.
@@ -33,7 +33,7 @@
 - `packages/ilha/src/index.ts` — public entrypoint; core implementation lives alongside it in `packages/ilha/src/`.
 - `packages/ilha/src/jsx-runtime.ts` — JSX factory; do not merge with `index.ts`.
 - `packages/void/` and `packages/astro/` are adapters with their own `tsdown.config.ts` and `package.json`. `@ilha/void` imports Void through its public `void/pages*` exports only.
-- `templates/` — official starter (void). Keep them minimal and copy-pasteable; do not add build-time complexity.
+- [VICE](https://github.com/ryuzcorp/vice) maintains the starters. Use `create-vice` with `--template app` (Void) or `--template website` (Astro); do not duplicate starter files here.
 - `apps/website/docs/` — all MDX documentation lives here. Directory structure maps to URLs; `meta.ts` files control navigation order.
 
 ## Island API conventions
