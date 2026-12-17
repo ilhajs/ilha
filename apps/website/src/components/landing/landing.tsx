@@ -70,7 +70,7 @@ export const ProjectCreatorForm = () => {
     const separator = pm === "npm" ? " --" : "";
 
     // A bare directory such as "add" or "list" would select a VICE subcommand.
-    return `${pm} create vice ./${projectName()}${separator} --template ${template()} --pm ${pm}`;
+    return `${pm} create vice ./${projectName()}${separator} --template ${template()}`;
   };
 
   return (

@@ -9,7 +9,7 @@ export const VICE_BUILDER_URL = "https://ryuzcorp.com/vice/new/";
 export const DEFAULT_PROJECT_NAME = "my-app";
 
 export const DEFAULT_INSTALL_COMMAND =
-  "npm create vice my-app -- --template app --pm npm";
+  "npm create vice my-app -- --template app";
 
 export const META_DESCRIPTION =
   "Render HTML on the server with Ilha and Effect. Send JavaScript only to interactive islands.";

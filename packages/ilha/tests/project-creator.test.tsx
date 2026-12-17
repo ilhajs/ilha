@@ -12,12 +12,11 @@ const ProjectCreatorLike = () => {
   const createCommand = atom(
     Atom.transform(template.atom, (get, templateAtom) => {
       const useBunValue = get(useBun.atom);
-      const pm = useBunValue ? "bun" : "npm";
       const runner = useBunValue ? "bun" : "npm";
       const projectName = get(name.atom) ? ` ${get(name.atom)}` : "";
       const separator = useBunValue ? "" : " --";
 
-      return `${runner} create vice${projectName}${separator} --template ${get(templateAtom)} --pm ${pm}`;
+      return `${runner} create vice${projectName}${separator} --template ${get(templateAtom)}`;
     })
   );
 
@@ -98,7 +97,7 @@ test("derived command survives repeated template toggles", async () => {
 
   const cmd = () => el.querySelector("[data-cmd]")?.textContent ?? "";
 
-  expect(cmd()).toBe("npm create vice -- --template app --pm npm");
+  expect(cmd()).toBe("npm create vice -- --template app");
 
   await toggleRound(el, 5);
 
@@ -111,7 +110,7 @@ test("derived command survives repeated template toggles", async () => {
   nameInput.value = "my-app";
   nameInput.dispatchEvent(new Event("input", { bubbles: true }));
   await Bun.sleep(5);
-  expect(cmd()).toBe("npm create vice my-app -- --template app --pm npm");
+  expect(cmd()).toBe("npm create vice my-app -- --template app");
 
   const bunBtn = el.querySelector("[data-bun]");
 
@@ -121,12 +120,12 @@ test("derived command survives repeated template toggles", async () => {
 
   bunBtn.click();
   await Bun.sleep(5);
-  expect(cmd()).toBe("bun create vice my-app --template app --pm bun");
+  expect(cmd()).toBe("bun create vice my-app --template app");
 
   nameInput.value = "";
   nameInput.dispatchEvent(new Event("input", { bubbles: true }));
   await Bun.sleep(5);
-  expect(cmd()).toBe("bun create vice --template app --pm bun");
+  expect(cmd()).toBe("bun create vice --template app");
 
   unmount();
   el.remove();

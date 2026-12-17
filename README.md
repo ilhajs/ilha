@@ -182,10 +182,10 @@ Scaffold a starter with [VICE](https://ryuzcorp.com/vice/):
 
 | Template | Stack | Create |
 | --- | --- | --- |
-| App | Void + Ilha + Effect | `npm create vice my-app -- --template app --pm npm` |
-| Website | Astro + `@ilha/astro` | `npm create vice my-site -- --template website --pm npm` |
+| App | Void + Ilha + Effect | `npm create vice my-app -- --template app` |
+| Website | Astro + `@ilha/astro` | `npm create vice my-site -- --template website` |
 
-With Bun, use `bun create vice my-app --template app --pm bun` (or `--template website`). Configure either starter in the browser with the [VICE builder](https://ryuzcorp.com/vice/new/). To add Ilha to an existing project instead, follow [Quick start](#quick-start).
+With Bun, use `bun create vice my-app --template app` (or `--template website`). Configure either starter in the browser with the [VICE builder](https://ryuzcorp.com/vice/new/). To add Ilha to an existing project instead, follow [Quick start](#quick-start).
 
 ## Packages
 
