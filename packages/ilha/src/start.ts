@@ -8,7 +8,18 @@ import { closeFiber, makeFiber, makeRuntime, withFiber } from "./runtime.ts";
 import type { FiberLocal } from "./runtime.ts";
 import { isFunction } from "./shared.ts";
 import type { SnapshotValue } from "./snapshot.ts";
-import type { Component, IlhaRuntime, View, Yielded } from "./types.ts";
+import type { Component, GeneratorFn, IlhaRuntime, View } from "./types.ts";
+
+type RenderResult = Awaited<ReturnType<Component>>;
+
+const isRenderGenerator = (
+  value: RenderResult
+): value is ReturnType<GeneratorFn> => {
+  // SAFETY: only probe the methods interpret needs to drive a generator.
+  const result = value as ReturnType<GeneratorFn>;
+
+  return isFunction(result?.next) && isFunction(result?.throw);
+};
 
 /** Render `fn` into `fiber` and rerender when an atom it read changes. */
 export const runSetup = (fiber: FiberLocal, fn: Component): void => {
@@ -21,7 +32,7 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
     const gen = fiber.renderGen;
     fiber.runtime.begin();
     beginPrimitiveFrame(fiber);
-    withTrackGetRun(
+    withTrackGetRun<RenderResult>(
       fiber,
       fn,
       ({ value, deps }) => {
@@ -32,15 +43,12 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
             return;
           }
 
-          // SAFETY: generators expose next/throw; interpret drives them.
-          const result = value as Generator<Yielded, View | undefined, View>;
-
-          if (isFunction(result?.next) && isFunction(result?.throw)) {
+          if (isRenderGenerator(value)) {
             fiber.renderSub?.();
             fiber.renderSub = undefined;
             fiber.renderDeps = undefined;
             fiber.renderCallback = undefined;
-            interpret(() => result, fiber);
+            interpret(() => value, fiber);
 
             return;
           }

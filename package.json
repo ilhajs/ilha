@@ -26,7 +26,7 @@
     "oxlint": "^1.95.0",
     "rimraf": "^6.1.4",
     "tsdown": "^0.23.7",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "ultracite": "8.3.1",
     "vite-plus": "^1.10.0"
   },
