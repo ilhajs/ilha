@@ -1,6 +1,6 @@
 ---
-import PageLayout from "blume/components/layout/PageLayout.astro";
 import { getCollection } from "astro:content";
+import PageLayout from "blume/components/layout/PageLayout.astro";
 import data from "blume:data";
 
 const { config } = data;
@@ -10,7 +10,9 @@ const norm = (id: string) =>
     .replace(/^filesystem:/u, "")
     .replace(/\.(?<ext>mdx|md)$/u, "");
 
-const routeById = new Map(data.routes.map((route) => [norm(route.id), route.path]));
+const routeById = new Map(
+  data.routes.map((route) => [norm(route.id), route.path])
+);
 
 const collection = await getCollection("docs");
 
@@ -33,7 +35,11 @@ const posts = collection
   banner={config.banner}
   analytics={config.analytics}
   navigation={data.navigation}
-  page={{ title: "Blog", description: "News and updates from the Ilha team.", route: "/blog" }}
+  page={{
+    title: "Blog",
+    description: "News and updates from the Ilha team.",
+    route: "/blog",
+  }}
   themeMode={config.theme.mode}
   fontCssVars={data.fontCssVars}
   searchEnabled={config.search.enabled}
@@ -47,7 +53,9 @@ const posts = collection
       <p class="text-primary font-mono text-xs font-medium tracking-[0.14em] uppercase">
         Notes from the shore
       </p>
-      <h1 class="font-display mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Blog</h1>
+      <h1 class="font-display mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">
+        Blog
+      </h1>
       <p class="text-muted-foreground mt-3 max-w-xl text-lg leading-relaxed">
         News and updates from the Ilha team.
       </p>
@@ -55,7 +63,9 @@ const posts = collection
         {posts.map((post) => (
           <li class="group py-6 first:pt-0 last:pb-0">
             <p class="text-muted-foreground font-mono text-xs tracking-[0.08em] uppercase">
-              {new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(new Date(post.date))}
+              {new Intl.DateTimeFormat("en", { dateStyle: "long" }).format(
+                new Date(post.date)
+              )}
             </p>
             <a
               class="group-hover:text-primary mt-2 block text-xl font-medium underline-offset-4 transition-colors hover:underline"
@@ -63,14 +73,14 @@ const posts = collection
             >
               {post.title}
             </a>
-            <p class="text-muted-foreground mt-1 leading-relaxed">{post.description}</p>
+            <p class="text-muted-foreground mt-1 leading-relaxed">
+              {post.description}
+            </p>
           </li>
         ))}
       </ul>
     </div>
-    <footer
-      class="border-border text-muted-foreground mt-auto border-t py-8 text-center text-sm"
-    >
+    <footer class="border-border text-muted-foreground mt-auto border-t py-8 text-center text-sm">
       © {new Date().getFullYear()} {config.title}
     </footer>
   </div>

@@ -22,15 +22,21 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@types/bun": "^1.4.5",
     "husky": "^9.1.7",
-    "oxfmt": "^0.80.0",
-    "oxlint": "^1.95.0",
-    "rimraf": "^6.1.4",
-    "tsdown": "^0.23.7",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "rimraf": "^6.1.5",
+    "tsdown": "^0.23.10",
     "typescript": "^7.1.2",
-    "ultracite": "8.3.1",
-    "vite-plus": "^1.10.0"
+    "ultracite": "8.3.2",
+    "vite-plus": "^1.11.0"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils>esbuild": "^0.25.12",
+    "@tailwindcss/typography>postcss-selector-parser": "^6.1.6",
+    "@vercel/routing-utils>path-to-regexp": "6.3.0",
+    "css-what@<8.1.0": "^8.1.0"
   },
   "patchedDependencies": {
-    "blume@2.2.7": "patches/blume@2.2.7.patch"
+    "blume@2.3.0": "patches/blume@2.3.0.patch"
   }
 }

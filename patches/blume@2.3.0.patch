@@ -1,8 +1,8 @@
 diff --git a/src/markdown/twoslash.ts b/src/markdown/twoslash.ts
-index 98142c16544a61e67ffae021eec32d475f1dab74..63503ca1438edd8f396655db3f71db730561433f 100644
+index a69e28fb5e143b41250824958376e0692bb70870..3d0bcf370c389e92ec84f778ad805f2004124ab1 100644
 --- a/src/markdown/twoslash.ts
 +++ b/src/markdown/twoslash.ts
-@@ -45,7 +45,15 @@ export const blumeTwoslashTransformer = (): ShikiTransformer => {
+@@ -46,7 +46,15 @@
      // Match the stock transformer's default: fence snippets are authored
      // bundler-style (extensionless relative imports, package imports).
      compilerOptions: {
@@ -18,7 +18,7 @@ index 98142c16544a61e67ffae021eec32d475f1dab74..63503ca1438edd8f396655db3f71db73
      },
      // `require.resolve("typescript")` is the package's main entry,
      // `lib/typescript.js`; its directory holds the `lib.*.d.ts` default libs.
-@@ -58,5 +66,13 @@ export const blumeTwoslashTransformer = (): ShikiTransformer => {
+@@ -60,5 +68,13 @@
      rendererRich()
    )({
      explicitTrigger: true,

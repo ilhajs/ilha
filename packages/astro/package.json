@@ -54,7 +54,7 @@
     "test:integration": "bun test src/integration.test.ts"
   },
   "devDependencies": {
-    "astro": "^7.4.13",
+    "astro": "^7.5.2",
     "ilha": "0.17.3"
   },
   "peerDependencies": {

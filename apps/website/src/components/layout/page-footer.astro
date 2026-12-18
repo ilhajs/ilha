@@ -20,7 +20,7 @@ const routeById = new Map(data.routes.map((r) => [norm(r.id), r.path]));
 const collection = await getCollection("docs");
 
 const posts = collection.filter(
-  (entry) => entry.data.type === "blog" && !entry.data.draft,
+  (entry) => entry.data.type === "blog" && !entry.data.draft
 );
 
 const post = posts.find((entry) => routeById.get(norm(entry.id)) === route);
@@ -72,9 +72,7 @@ let authorList: RawAuthor[] = [];
 
 if (raw !== null) {
   // SAFETY: blog frontmatter authors are strings or author field objects
-  authorList = Array.isArray(raw)
-    ? (raw as RawAuthor[])
-    : [raw as RawAuthor];
+  authorList = Array.isArray(raw) ? (raw as RawAuthor[]) : [raw as RawAuthor];
 }
 
 const authors: Author[] = authorList.map(parseAuthor);
@@ -158,7 +156,7 @@ if (post?.data?.date) {
       </span>
     )}
     {dateStr && (
-      <time class="text-muted-foreground ml-auto font-mono text-xs uppercase tracking-[0.08em]">
+      <time class="text-muted-foreground ml-auto font-mono text-xs tracking-[0.08em] uppercase">
         {dateStr}
       </time>
     )}

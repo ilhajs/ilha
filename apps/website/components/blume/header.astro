@@ -1,6 +1,4 @@
 ---
-import Ask from "blume:ask";
-import data from "blume:data";
 import { GITHUB_MARK } from "blume/components/github-mark.ts";
 import Icon from "blume/components/Icon.astro";
 import { withBase } from "blume/components/islands/base-path.ts";
@@ -18,6 +16,8 @@ import type {
   Navigation,
   NavSelector as NavSelectorConfig,
 } from "blume/core/types.ts";
+import Ask from "blume:ask";
+import data from "blume:data";
 
 interface Props {
   site: { title: string };
@@ -103,8 +103,7 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
       route === "/" ? "home-shell" : "px-4 md:px-6",
     ]}
   >
-  {
-    showNavToggle && (
+    {showNavToggle && (
       <button
         aria-label={n.toggleNavigation}
         class={`${iconButton} lg:hidden`}
@@ -113,20 +112,16 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
       >
         <Icon name="menu" size={20} />
       </button>
-    )
-  }
-  <LogoSlot logo={logo} site={site} />
-  {
-    navigation.selectors.length > 0 && (
+    )}
+    <LogoSlot logo={logo} site={site} />
+    {navigation.selectors.length > 0 && (
       <div class="flex items-center gap-1.5">
         {navigation.selectors.map((selector) => (
           <NavSelector route={route} selector={selector} />
         ))}
       </div>
-    )
-  }
-  {
-    navigation.tabs.length > 0 && (
+    )}
+    {navigation.tabs.length > 0 && (
       <nav aria-label={n.sections} class={tabsNavClass}>
         {navigation.tabs.map((tab) => (
           <a
@@ -138,25 +133,19 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
           </a>
         ))}
       </nav>
-    )
-  }
-  <div class="flex-1"></div>
-  {
-    versionSelector && (
+    )}
+    <div class="flex-1"></div>
+    {versionSelector && (
       <NavSelector align="end" route={route} selector={versionSelector} />
-    )
-  }
-  {
-    localeSwitch && localeSwitch.length > 1 && (
+    )}
+    {localeSwitch && localeSwitch.length > 1 && (
       <LanguageSwitcher
         label={switcherStrings?.label ?? "Language"}
         options={localeSwitch}
         untranslatedLabel={switcherStrings?.untranslated ?? "Not translated"}
       />
-    )
-  }
-  {
-    searchEnabled && (
+    )}
+    {searchEnabled && (
       <SearchSlot
         askEnabled={askEnabled}
         locale={searchLocale}
@@ -165,55 +154,50 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
         strings={searchStrings}
         version={searchVersion}
       />
-    )
-  }
-  <div class="flex items-center gap-2">
-    <a
-      class={`hidden md:inline-flex ${tabLink}`}
-      href={withBase("/blog")}
-    >
-      Blog
-    </a>
-    <span class="hidden md:inline-flex">
-      <a
-        aria-label="Ilha on X"
-        class={iconButton}
-        href="https://x.com/ilha_js"
-        rel="noreferrer"
-        target="_blank"
-      >
-        <svg
-          aria-hidden="true"
-          fill="currentColor"
-          height="18"
-          set:html={X_MARK}
-          viewBox="0 0 24 24"
-          width="18"
-          xmlns="http://www.w3.org/2000/svg"
-        />
+    )}
+    <div class="flex items-center gap-2">
+      <a class={`hidden md:inline-flex ${tabLink}`} href={withBase("/blog")}>
+        Blog
       </a>
-    </span>
-    <span class="hidden md:inline-flex">
-      <a
-        aria-label="Ilha on Discord"
-        class={iconButton}
-        href="https://discord.gg/WnVTMCTz74"
-        rel="noreferrer"
-        target="_blank"
-      >
-        <svg
-          aria-hidden="true"
-          fill="currentColor"
-          height="18"
-          set:html={DISCORD_MARK}
-          viewBox="0 0 24 24"
-          width="18"
-          xmlns="http://www.w3.org/2000/svg"
-        />
-      </a>
-    </span>
-    {
-      navigation.repoUrl && (
+      <span class="hidden md:inline-flex">
+        <a
+          aria-label="Ilha on X"
+          class={iconButton}
+          href="https://x.com/ilha_js"
+          rel="noreferrer"
+          target="_blank"
+        >
+          <svg
+            aria-hidden="true"
+            fill="currentColor"
+            height="18"
+            set:html={X_MARK}
+            viewBox="0 0 24 24"
+            width="18"
+            xmlns="http://www.w3.org/2000/svg"
+          />
+        </a>
+      </span>
+      <span class="hidden md:inline-flex">
+        <a
+          aria-label="Ilha on Discord"
+          class={iconButton}
+          href="https://discord.gg/WnVTMCTz74"
+          rel="noreferrer"
+          target="_blank"
+        >
+          <svg
+            aria-hidden="true"
+            fill="currentColor"
+            height="18"
+            set:html={DISCORD_MARK}
+            viewBox="0 0 24 24"
+            width="18"
+            xmlns="http://www.w3.org/2000/svg"
+          />
+        </a>
+      </span>
+      {navigation.repoUrl && (
         <a
           aria-label={n.githubRepository}
           class={iconButton}
@@ -231,19 +215,22 @@ const clickScript = `(()=>{const dr=()=>{const h=document.querySelector("[data-b
             xmlns="http://www.w3.org/2000/svg"
           />
         </a>
-      )
-    }
-    <button
-      aria-label={n.toggleTheme}
-      class={iconButton}
-      data-blume-theme-toggle
-      type="button"
-    >
-      <span class="inline-flex dark:hidden"><Icon name="sun" size={18} /></span>
-      <span class="hidden dark:inline-flex"><Icon name="moon" size={18} /></span>
-    </button>
-    {askEnabled && <Ask strings={askStrings} />}
-  </div>
+      )}
+      <button
+        aria-label={n.toggleTheme}
+        class={iconButton}
+        data-blume-theme-toggle
+        type="button"
+      >
+        <span class="inline-flex dark:hidden">
+          <Icon name="sun" size={18} />
+        </span>
+        <span class="hidden dark:inline-flex">
+          <Icon name="moon" size={18} />
+        </span>
+      </button>
+      {askEnabled && <Ask strings={askStrings} />}
+    </div>
   </div>
 </header>
 <script is:inline set:html={clickScript} />

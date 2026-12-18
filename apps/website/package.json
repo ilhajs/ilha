@@ -18,28 +18,28 @@
     "prepare": "vp config"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@ilha/astro": "workspace:*",
     "@ilha/model": "workspace:*",
     "@ilha/ui-sdk": "workspace:*",
     "@stylexjs/stylex": "^0.19.2",
-    "astro": "^7.4.13",
+    "astro": "^7.5.2",
     "astro-icon": "^1.2.0",
     "coatx": "^0.1.0-beta.3",
     "ilha": "workspace:*",
     "rangi": "^2.2.0",
-    "shiki": "^4.6.0",
+    "shiki": "^4.6.1",
     "sonner": "^2.0.8",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
     "@ui-sdk/core": "0.1.0-beta.24",
-    "blume": "2.2.7",
-    "effect": "^4.1.6",
+    "blume": "2.3.0",
+    "effect": "^4.2.1",
     "tailwindcss": "^4.3.5",
-    "ultracite": "8.3.1",
-    "vite-plus": "^1.10.0"
+    "ultracite": "8.3.2",
+    "vite-plus": "^1.11.0"
   }
 }

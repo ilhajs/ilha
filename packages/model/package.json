@@ -51,7 +51,7 @@
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "effect": "^4.1.6",
+    "effect": "^4.2.1",
     "ilha": "^0.17.3"
   },
   "peerDependencies": {
