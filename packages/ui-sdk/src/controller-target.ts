@@ -1,19 +1,40 @@
-// Cross-tree controller registry (port of `@ui-sdk/solid`'s
-// `controller-target`, minus Solid's signals).
-//
-// A part outside its component (a trigger in a table row, a carousel step
-// outside the carousel) finds its component through the controller both name.
-// The component registers its handle under its controller while mounted;
-// parts read the registry during render. Unlike Solid's version there is no
-// reactive subscription: a part rendered after its component in the document
-// resolves at once, while one rendered before it (or whose component mounts
-// later) renders the unconnected fallback until a re-render reads again.
-// The controller itself still reaches the core imperatively, since core
-// attaches its api from the options (`controller.js`).
-import { watch } from "ilha";
+// A trigger and its root may mount in either order, even in separate islands.
+// Keep the server fallback until the client has connected both sides.
+import { atom, watch } from "ilha";
+import type { JSX } from "ilha/jsx-runtime";
+import { getFiber } from "ilha/renderer";
 
-// Instances by controller, while mounted.
-const controlled = new WeakMap<object, unknown>();
+interface Connection {
+  value?: unknown;
+  listeners: Set<() => void>;
+}
+
+const controlled = new WeakMap<object, Connection>();
+
+function connection(controller: () => object | undefined) {
+  const target = controller();
+  if (!target) {
+    return;
+  }
+
+  let entry = controlled.get(target);
+  if (!entry) {
+    entry = { listeners: new Set() };
+    controlled.set(target, entry);
+  }
+
+  return entry;
+}
+
+function notify(entry: Connection) {
+  if (entry.listeners.size > 0) {
+    queueMicrotask(() => {
+      for (const refresh of entry.listeners) {
+        refresh();
+      }
+    });
+  }
+}
 
 /**
  * Registers a component's handle under its controller while mounted, so
@@ -25,17 +46,41 @@ function useControllerEntry(
   controller: () => object | undefined,
   value: unknown
 ) {
-  const target = controller();
-
-  if (target) {
-    controlled.set(target, value);
+  if (getFiber().runtime.ssr) {
+    return;
   }
 
-  watch.once(() => () => {
-    if (target && controlled.get(target) === value) {
-      controlled.delete(target);
-    }
-  });
+  const binding = atom.lazy(
+    () => {
+      let entry: Connection | undefined;
+      let previous: unknown;
+      const detach = () => {
+        if (entry && entry.value === previous) {
+          delete entry.value;
+          notify(entry);
+        }
+      };
+
+      return {
+        detach,
+        bind(next: Connection | undefined, handle: unknown) {
+          if (next !== entry) {
+            detach();
+            entry = next;
+          }
+          previous = handle;
+          if (entry && entry.value !== handle) {
+            entry.value = handle;
+            notify(entry);
+          }
+        },
+      };
+    },
+    { snapshot: false }
+  )();
+
+  binding.bind(connection(controller), value);
+  watch.once(() => binding.detach);
 }
 
 /**
@@ -48,14 +93,55 @@ function useControllerTarget<T>(
   controller: () => object | undefined,
   nearest: T | null
 ) {
-  const current = controller();
+  if (getFiber().runtime.ssr) {
+    return () => nearest ?? undefined;
+  }
 
-  const found =
-    (current ? (controlled.get(current) as T | undefined) : undefined) ??
-    nearest ??
-    undefined;
+  const revision = atom(0, { snapshot: false });
+  const subscription = atom.lazy(
+    () => {
+      let entry: Connection | undefined;
+      const listener = {
+        refresh() {
+          revision.update((count) => count + 1);
+        },
+        detach() {
+          entry?.listeners.delete(listener.refresh);
+        },
+        bind(next: Connection | undefined) {
+          if (next !== entry) {
+            listener.detach();
+            entry = next;
+            entry?.listeners.add(listener.refresh);
+          }
+        },
+      };
 
-  return () => found;
+      return listener;
+    },
+    { snapshot: false }
+  )();
+
+  const entry = connection(controller);
+  subscription.bind(entry);
+  watch.once(() => subscription.detach);
+  revision();
+
+  return () => (entry?.value as T | undefined) ?? nearest ?? undefined;
 }
 
-export { useControllerEntry, useControllerTarget };
+/**
+ * Renders the target a part connects to, or the fallback while there's none.
+ * @stable
+ */
+function withTarget<T>(
+  target: () => T | undefined,
+  render: (current: T) => JSX.Element,
+  fallback: () => JSX.Element
+) {
+  const current = target();
+
+  return current === undefined ? fallback() : render(current);
+}
+
+export { useControllerEntry, useControllerTarget, withTarget };

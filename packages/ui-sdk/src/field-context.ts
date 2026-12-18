@@ -49,6 +49,7 @@ function useFieldControl(own?: { id?: unknown }) {
         () => ({
           describedBy: props["aria-describedby"],
           id: untrack(() => (own ?? props).id) as string | undefined,
+          label: props["aria-label"],
         }),
         {
           ...omit(props, "id", "aria-labelledby"),
@@ -66,6 +67,27 @@ function useFieldControl(own?: { id?: unknown }) {
         "aria-labelledby":
           merged["aria-labelledby"] ?? props["aria-labelledby"],
         "data-slot": props["data-slot"],
+      };
+    },
+  };
+}
+
+// The field yielding to the author's `aria-label` in `own`, not the one the
+// control renders, like a read-only rating's score.
+function withLabel(
+  field: NonNullable<ReturnType<typeof useFieldControl>>,
+  own: Record<string, unknown>
+) {
+  return {
+    ...field,
+    props: (props: Record<string, any>) => {
+      const asked = omit(props, "aria-label");
+      asked["aria-label"] = own["aria-label"];
+      const merged = field.props(asked);
+
+      return {
+        ...merged,
+        "aria-label": props["aria-label"],
       };
     },
   };
@@ -121,4 +143,5 @@ export {
   joinField,
   useFieldControl,
   useFieldControlId,
+  withLabel,
 };

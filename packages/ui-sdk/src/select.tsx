@@ -1,7 +1,14 @@
 import {
   selectAllKey,
+  selectArrow,
+  selectClear,
+  selectEmpty,
   selectItemIcons,
+  selectItemIndicator,
+  selectItemText,
+  selectSearch,
   selectSelectAll,
+  selectStatus,
 } from "@ui-sdk/core/renderer";
 // Select (port of `@ui-sdk/solid`'s `select`).
 //
@@ -13,16 +20,23 @@ import {
 // documented tradeoff.
 import { select as selectPrimitive } from "@ui-sdk/core/select";
 import type {
+  SelectArrowState,
+  SelectClearProps,
+  SelectClearState,
   SelectContentProps,
   SelectContentState,
   SelectEmptyState,
+  SelectInputState,
   SelectItemIconProps,
   SelectItemIconState,
+  SelectItemIndicatorProps,
+  SelectItemIndicatorState,
   SelectItemProps,
   SelectItemState,
   SelectItemTextState,
   SelectOptions,
   SelectSelectAllState,
+  SelectStatusState,
   SelectTriggerProps,
   SelectTriggerState,
   SelectValueProps,
@@ -43,25 +57,20 @@ import {
   omit,
   providePrimitive,
   renderStatic,
+  sharesProps,
   useAround,
   usePart,
   usePrimitive,
 } from "./primitive.ts";
 import type { PartProps, PrimitiveHandle } from "./primitive.ts";
 
+sharesProps(selectPrimitive, "item");
+
 const parts = createParts(selectPrimitive, {
-  label: "div",
-  list: "div",
-  input: "input",
   item: "div",
-  "item-indicator": "span",
   group: "div",
   "group-label": "div",
   separator: "div",
-  empty: "div",
-  status: "div",
-  clear: "button",
-  arrow: "div",
   "scroll-up-arrow": "div",
   "scroll-down-arrow": "div",
 });
@@ -110,18 +119,22 @@ type SelectProps<
   children?: JSX.Element;
 };
 
-// One-shot renderer plugin install: `instance.use` adds behavior once, but a
-// component body re-runs on every tick, so guard it per handle.
-function usePlugin(
-  handle: { instance: { use: (plugin: any) => void } },
-  plugin: any
-) {
-  const installed = atom.lazy(() => ({ value: false }), { snapshot: false });
+// Registers a part as the select's content once per mount, so re-renders
+// don't count it again and unmount drops only its share.
+function registerContent(register: ((present: boolean) => void) | undefined) {
+  const state = atom.lazy(() => ({ registered: false }), { snapshot: false })();
 
-  if (!installed().value) {
-    installed().value = true;
-    handle.instance.use(plugin);
+  if (register && !state.registered) {
+    state.registered = true;
+    register(true);
   }
+
+  watch.once(() => () => {
+    if (register && state.registered) {
+      state.registered = false;
+      register(false);
+    }
+  });
 }
 
 /**
@@ -154,18 +167,24 @@ function Select<T = string, Multiple extends boolean | undefined = false>(
       }
     }
   });
-  // Written by a SelectContent among the children, while the children render.
-  // A plain flag carries it to the render that follows them (server and
-  // first paint too), and the atom to later mounts and unmounts.
-  let present = false;
+  // Written by content parts among the children, while the children render.
+  // The count carries it to the sibling own content on the server and first
+  // paint too, and the atom to later mounts and unmounts.
+  const contentState = atom.lazy(() => ({ count: 0, present: false }), {
+    snapshot: false,
+  });
+  const content = contentState();
   const hasContent = atom(false, { snapshot: false });
 
   const setHasContent = (next: boolean) => {
-    if (present !== next) {
-      present = next;
+    content.count += next ? 1 : -1;
+    const shown = content.count > 0;
+
+    if (content.present !== shown) {
+      content.present = shown;
       queueMicrotask(() => {
         try {
-          hasContent.set(next);
+          hasContent.set(shown);
         } catch {
           // The select unmounted before the tick ran: the atom is gone with it.
         }
@@ -185,7 +204,7 @@ function Select<T = string, Multiple extends boolean | undefined = false>(
             <OwnContentContext.Provider value={{ register: setHasContent }}>
               {children as JSX.Element}
               <SelectOwnContent
-                has={() => !!items() && !present && !hasContent()}
+                has={() => !!items() && !content.present && !hasContent()}
               />
             </OwnContentContext.Provider>
             {formInputs(select, multiple)}
@@ -211,7 +230,9 @@ function SelectOwnContent(props: { has: () => boolean }) {
  * A visible label for the select.
  * @stable
  */
-const SelectLabel = parts.Label;
+function SelectLabel(props: PartProps<"div">) {
+  return usePart(useSelect(), "label", undefined, props, "div");
+}
 
 type TriggerPartProps = Omit<
   PartProps<"button", SelectTriggerState>,
@@ -354,9 +375,7 @@ function SelectContent(
   void target;
   // Register while the children render, so a following own-content part
   // sees it on the server and the first paint too. Unregistered on unmount.
-  const register = context(OwnContentContext)()?.register;
-  register?.(true);
-  watch.once(() => () => register?.(false));
+  registerContent(context(OwnContentContext)()?.register);
 
   const content = () => ({
     side: props.side,
@@ -367,6 +386,8 @@ function SelectContent(
     arrowPadding: props.arrowPadding,
     anchor: props.anchor,
     alignItemWithTrigger: props.alignItemWithTrigger,
+    initialFocus: props.initialFocus,
+    finalFocus: props.finalFocus,
     keepMounted: props.keepMounted,
   });
 
@@ -382,6 +403,8 @@ function SelectContent(
     "arrowPadding",
     "anchor",
     "alignItemWithTrigger",
+    "initialFocus",
+    "finalFocus",
     "keepMounted",
     "container"
   );
@@ -409,7 +432,9 @@ function SelectContent(
  * The listbox. Without children, it renders the select's `items`, filtered.
  * @stable
  */
-function SelectList(props: Record<string, any>) {
+function SelectList(props: PartProps<"div", SelectContentState>) {
+  const select = useSelect();
+  select.instance.use(selectSearch);
   const children = childOf(props);
 
   const rest = {
@@ -423,20 +448,26 @@ function SelectList(props: Record<string, any>) {
     },
   };
 
-  return <parts.List {...rest} />;
+  return usePart(select, "list", undefined, rest, "div");
 }
 
 /**
  * The search field that filters the list.
  * @stable
  */
-const SelectInput = parts.Input;
+function SelectInput(props: PartProps<"input", SelectInputState>) {
+  const select = useSelect();
+  select.instance.use(selectSearch);
+  return usePart(select, "input", undefined, props, "input");
+}
 
 /**
  * What shows when no item matches the search. Hidden while something does.
  * @stable
  */
 function SelectEmpty(props: PartProps<"div", SelectEmptyState>) {
+  const select = useSelect();
+  select.instance.use(selectEmpty);
   const children = childOf(props);
 
   const rest = {
@@ -448,14 +479,18 @@ function SelectEmpty(props: PartProps<"div", SelectEmptyState>) {
     },
   };
 
-  return <parts.Empty {...rest} />;
+  return usePart(select, "empty", undefined, rest, "div");
 }
 
 /**
  * How many items match the search, for screen readers.
  * @stable
  */
-const SelectStatus = parts.Status;
+function SelectStatus(props: PartProps<"div", SelectStatusState>) {
+  const select = useSelect();
+  select.instance.use(selectStatus);
+  return usePart(select, "status", undefined, props, "div");
+}
 
 /**
  * An option. Pressing it chooses it, or toggles it with `multiple`.
@@ -470,6 +505,8 @@ const SelectItem = parts.Item as <T = string>(
  * @stable
  */
 function SelectItemText(props: PartProps<"span", SelectItemTextState>) {
+  const select = useSelect();
+  select.instance.use(selectItemText);
   const item = useAround(selectPrimitive, "item");
 
   if (!item) {
@@ -498,7 +535,7 @@ function SelectItemText(props: PartProps<"span", SelectItemTextState>) {
     },
   };
 
-  return usePart(useSelect(), "item-text", part, rest, "span");
+  return usePart(select, "item-text", part, rest, "span");
 }
 
 /**
@@ -507,7 +544,7 @@ function SelectItemText(props: PartProps<"span", SelectItemTextState>) {
  */
 function SelectSelectAll(props: PartProps<"div", SelectSelectAllState>) {
   const select = useSelect();
-  usePlugin(select, selectSelectAll);
+  select.instance.use(selectSelectAll);
   const group = useAround(selectPrimitive, "group")?.().id as
     | string
     | undefined;
@@ -525,7 +562,36 @@ function SelectSelectAll(props: PartProps<"div", SelectSelectAllState>) {
  * The check beside a chosen item.
  * @stable
  */
-const SelectItemIndicator = parts.ItemIndicator;
+function SelectItemIndicator(
+  props: PartProps<"span", SelectItemIndicatorState> & SelectItemIndicatorProps
+) {
+  const select = useSelect();
+  select.instance.use(selectItemIndicator);
+  const item = useAround(selectPrimitive, "item");
+
+  if (!item) {
+    throw new Error("<SelectItemIndicator> must be used inside <SelectItem>.");
+  }
+
+  const idBox = atom.lazy(() => `ilha-ui-sdk-${(nextSelectId += 1)}`, {
+    snapshot: false,
+  });
+
+  const id = idBox();
+  const itemValue = () => item().value as string | undefined;
+
+  return usePart(
+    select,
+    "item-indicator",
+    () => ({
+      id,
+      item: itemValue(),
+      keepMounted: props.keepMounted,
+    }),
+    omit(props, "keepMounted"),
+    "span"
+  );
+}
 
 /**
  * An item's icon, or the value's icon in the trigger. Needs the items.
@@ -535,7 +601,7 @@ function SelectItemIcon(
   props: PartProps<"span", SelectItemIconState> & SelectItemIconProps
 ) {
   const select = useSelect();
-  usePlugin(select, selectItemIcons);
+  select.instance.use(selectItemIcons);
   const item = useAround(selectPrimitive, "item");
 
   const idBox = atom.lazy(() => `ilha-ui-sdk-${(nextSelectId += 1)}`, {
@@ -562,7 +628,7 @@ function SelectValueIcon(props: Omit<PartProps<"span">, "children">) {
     return null;
   }
 
-  usePlugin(select, selectItemIcons);
+  select.instance.use(selectItemIcons);
 
   return usePart(select, "value-icon", undefined, props, "span");
 }
@@ -589,13 +655,29 @@ const SelectSeparator = parts.Separator;
  * A button that empties the value.
  * @stable
  */
-const SelectClear = parts.Clear;
+function SelectClear(
+  props: PartProps<"button", SelectClearState> & SelectClearProps
+) {
+  const select = useSelect();
+  select.instance.use(selectClear);
+  return usePart(
+    select,
+    "clear",
+    () => ({ keepMounted: props.keepMounted }),
+    omit(props, "keepMounted"),
+    "button"
+  );
+}
 
 /**
  * An arrow on the list's edge that points at its trigger.
  * @stable
  */
-const SelectArrow = parts.Arrow;
+function SelectArrow(props: PartProps<"div", SelectArrowState>) {
+  const select = useSelect();
+  select.instance.use(selectArrow);
+  return usePart(select, "arrow", undefined, props, "div");
+}
 
 /**
  * Scrolls the list up while the pointer rests on it. Hidden while the list is at its top.
@@ -635,6 +717,14 @@ let nextSelectId = 0;
 export { createSelectController } from "@ui-sdk/core/select";
 
 export type {
+  ListAnnouncement,
+  ListData,
+  ListFilter,
+  ListGroup,
+  ListHighlightDetails,
+  ListItem,
+  ListSeparator,
+  MatchSegment,
   SelectApi,
   SelectArrowState,
   SelectChangeOptions,
@@ -645,6 +735,8 @@ export type {
   SelectController,
   SelectDismissReason,
   SelectEmptyState,
+  SelectFinalFocus,
+  SelectInitialFocus,
   SelectInputState,
   SelectItemIconProps,
   SelectItemIconState,

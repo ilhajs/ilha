@@ -8,13 +8,11 @@ import type {
   DialogContentProps,
   DialogContentState,
   DialogOptions,
-  DialogShortcutProps,
-  DialogShortcutState,
   DialogTriggerProps,
 } from "@ui-sdk/core/dialog";
 import type { JSX } from "ilha/jsx-runtime";
 
-import { createDialogParts } from "./dialog-parts.tsx";
+import { createDialogParts, createDialogShortcut } from "./dialog-parts.tsx";
 import type { TriggerPartProps } from "./dialog-parts.tsx";
 import type { PartProps } from "./primitive.ts";
 
@@ -54,6 +52,13 @@ function DialogTrigger(
 const DialogBackdrop = dialogParts.Backdrop;
 
 /**
+ * A full-screen element around the content, which goes into the top layer in its stead. It's optional: give it
+ * `overflow-y: auto` to scroll a dialog taller than the screen with its backdrop. A press on it is an outside press.
+ * @experimental
+ */
+const DialogViewport = dialogParts.Viewport;
+
+/**
  * The dialog itself, named by its title and described by its description.
  * Renders inline, in place, while present (no portal).
  * @stable
@@ -87,11 +92,7 @@ const DialogClose = dialogParts.Close;
  * Shows a trigger's shortcut, like `⌘K`, inside the trigger. Hidden from screen readers, which hear `aria-keyshortcuts`.
  * @stable
  */
-function DialogShortcut(
-  props: PartProps<"span", DialogShortcutState> & DialogShortcutProps
-) {
-  return dialogParts.Shortcut(props);
-}
+const DialogShortcut = createDialogShortcut(dialogPrimitive, "Dialog");
 
 export { createDialogController } from "@ui-sdk/core/dialog";
 
@@ -118,6 +119,8 @@ export type {
   DialogShortcutState,
   DialogTriggerProps,
   DialogTriggerState,
+  DialogViewportProps,
+  DialogViewportState,
 } from "@ui-sdk/core/dialog";
 
 export {
@@ -130,4 +133,5 @@ export {
   DialogShortcut,
   DialogTitle,
   DialogTrigger,
+  DialogViewport,
 };

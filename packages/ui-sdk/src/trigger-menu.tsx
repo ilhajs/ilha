@@ -23,7 +23,12 @@ import type { JSX } from "ilha/jsx-runtime";
 
 import { EditorContext } from "./editor-context.ts";
 import { ListItems } from "./list-text.tsx";
-import { useControllerEntry, usePopupContainer } from "./popup.ts";
+import {
+  noContainer,
+  resolvePopupContainer,
+  rootContainer,
+  useControllerEntry,
+} from "./popup.ts";
 import type { PopupContainer } from "./popup.ts";
 import {
   childOf,
@@ -51,9 +56,9 @@ const TriggerMenuContext = createContext<PrimitiveHandle<
 // Function values in contexts are invoked on read (an effect-atom rule), so
 // every context value here is an object, like the menubar's: bare getters
 // would run with effect internals and poison the flag.
-const ContainerContext = createContext<{ container: () => unknown } | null>(
-  null
-);
+const ContainerContext = createContext<{
+  container: () => PopupContainer;
+} | null>(null);
 
 // Where a TriggerMenuContent among the menu's children says it's there, so a
 // data menu renders its own list only when there's none.
@@ -102,18 +107,28 @@ function TriggerMenu<T = string>(props: TriggerMenuProps<T>) {
   }));
 
   useControllerEntry(() => props.controller, menu);
+  const container = rootContainer(
+    props,
+    context(ContainerContext)()?.container ?? noContainer
+  );
   // Written by a TriggerMenuContent among the children, while the children
-  // render. A plain flag carries it to the render that follows them (server
-  // and first paint too), and the atom to later mounts and unmounts.
-  let present = false;
+  // render. A count, so one content unmounting doesn't clear another still
+  // mounted. The object carries the count to the render that follows the
+  // children (server and first paint too), and the atom to later changes.
+  const contentState = atom.lazy(() => ({ count: 0 }), {
+    snapshot: false,
+  })();
   const hasContent = atom(false, { snapshot: false });
 
   const setHasContent = (next: boolean) => {
-    if (present !== next) {
-      present = next;
+    const before = contentState.count > 0;
+    contentState.count = Math.max(0, contentState.count + (next ? 1 : -1));
+    const after = contentState.count > 0;
+
+    if (before !== after) {
       queueMicrotask(() => {
         try {
-          hasContent.set(next);
+          hasContent.set(after);
         } catch {
           // The menu unmounted before the tick ran: the atom is gone with it.
         }
@@ -125,12 +140,14 @@ function TriggerMenu<T = string>(props: TriggerMenuProps<T>) {
 
   return (
     <TriggerMenuContext.Provider value={menu}>
-      <ContainerContext.Provider value={{ container: () => props.container }}>
+      <ContainerContext.Provider value={container}>
         {providePrimitive(menu, () => (
           <>
             <OwnContentContext.Provider value={{ register: setHasContent }}>
               {children as JSX.Element}
-              <TriggerMenuOwnContent has={() => !present && !hasContent()} />
+              <TriggerMenuOwnContent
+                has={() => contentState.count === 0 && !hasContent()}
+              />
             </OwnContentContext.Provider>
           </>
         ))}
@@ -166,18 +183,30 @@ function TriggerMenuContent(
   props: PartProps<"div", TriggerMenuContentState> & TriggerMenuContentProps
 ) {
   const menu = useTriggerMenu();
-  const fromRoot = context(ContainerContext)()?.container;
-
-  const target = usePopupContainer(
-    () => (props.container ?? fromRoot?.()) as PopupContainer
+  const target = resolvePopupContainer(
+    props,
+    context(ContainerContext)()?.container ?? noContainer
   );
 
   void target;
   // Register while the children render, so a following own-content part
   // sees it on the server and the first paint too. Unregistered on unmount.
   const register = context(OwnContentContext)()?.register;
-  register?.(true);
-  watch.once(() => () => register?.(false));
+  const entry = atom.lazy(() => ({ registered: false }), {
+    snapshot: false,
+  })();
+
+  if (register && !entry.registered) {
+    entry.registered = true;
+    register(true);
+  }
+
+  watch.once(() => () => {
+    if (register && entry.registered) {
+      entry.registered = false;
+      register(false);
+    }
+  });
 
   const content = () => ({
     side: props.side,
@@ -353,6 +382,7 @@ export {
 export type {
   EditorChange,
   EditorReplaceOptions,
+  ListHighlightDetails,
   TextRect,
   TriggerAfter,
   TriggerArgument,

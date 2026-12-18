@@ -14,10 +14,12 @@ Build a tide board with Ilha using sample data for three stations. Read https://
 ## Install
 
 ```package-install
-@ilha/ui-sdk @ui-sdk/core@0.1.0-beta.24
+@ilha/ui-sdk @ui-sdk/core@0.1.0-beta.25
 ```
 
-`ilha`, `effect`, and `@ui-sdk/core` (`0.1.0-beta.24`) are peer dependencies.
+`ilha`, `effect`, and `@ui-sdk/core` are peer dependencies. Upgrade `@ilha/ui-sdk` and `@ui-sdk/core` together: adapter `0.1.0-beta.3` requires core `0.1.0-beta.25`.
+
+Import `@ui-sdk/core/layer.css` first in your global stylesheet so server-rendered parts have their visibility and positioning rules before hydration.
 
 ## Compose a component
 
@@ -132,6 +134,12 @@ export const StyledSwitch = () => (
 ```
 
 Dynamic camelCase StyleX custom properties (`--x-*`) are preserved across rerenders alongside `@ui-sdk/core`'s popover and positioning styles.
+
+## Style a group of parts
+
+Use `PartAttributesProvider` from `@ilha/ui-sdk/primitive` to give parts of one primitive shared attributes. The nearest provider wins. A part's children stay in place, and the callback receives state-dependent classes and styles after they resolve.
+
+For timed notifications, render `ToastProgress` inside `Toast` and use `--toast-duration` for its animation duration. Pause the animation when the bar has `data-paused`. Notifications with an infinite duration omit the bar.
 
 ## Inline overlays
 

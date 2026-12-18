@@ -3,6 +3,7 @@
 // The region renders inline, in place: Ilha has no portal, so a second
 // island (and its broken context/atoms) is out. The `container` option is
 // accepted and ignored for the same reason.
+import { toastProgress } from "@ui-sdk/core/renderer";
 import { toastRegion as toastRegionPrimitive } from "@ui-sdk/core/toast";
 import type {
   Toast as CoreToast,
@@ -10,6 +11,7 @@ import type {
   ToastButtonState,
   ToastCloseProps,
   ToastItem,
+  ToastProgressState,
   ToastRegionOptions,
   ToastRegionState,
   ToastState,
@@ -29,7 +31,7 @@ type ToastRegionProps = Omit<
      * Renders each toast, usually with `Toast` and its parts. Without it,
      * each toast renders its title, description, action and cancel button.
      */
-    children?: (toast: unknown, item: ToastItem) => JSX.Element;
+    children?: (toast: CoreToast, item: ToastItem) => JSX.Element;
     /** Where the region renders. Accepted and ignored: regions render in place (no portal). */
     container?: unknown;
   };
@@ -38,7 +40,7 @@ type ToastRegionProps = Omit<
 // follows the toast's updates.
 const ToastContext = createContext<{
   region: PrimitiveHandle<typeof toastRegionPrimitive>;
-  toast: unknown;
+  toast: CoreToast;
 } | null>(null);
 
 function useToast(part: string) {
@@ -108,10 +110,9 @@ function Region(props: ToastRegionProps & { placed?: boolean }) {
               value={{ region, toast: item.toast }}
             >
               {typeof children === "function" ? (
-                (children as (toast: unknown, item: ToastItem) => JSX.Element)(
-                  item.toast,
-                  item
-                )
+                (
+                  children as (toast: CoreToast, item: ToastItem) => JSX.Element
+                )(item.toast, item)
               ) : (
                 <DataToast toast={item.toast} />
               )}
@@ -156,7 +157,7 @@ function DataToast(props: { toast: CoreToast }) {
  */
 function Toast(props: PartProps<"li", ToastState>) {
   const { region, toast } = useToast("Toast");
-  const id = untrack(() => (toast as { id: string }).id);
+  const id = untrack(() => toast.id);
 
   return usePart(region, "root", () => ({ id }), props, "li");
 }
@@ -167,19 +168,18 @@ function Toast(props: PartProps<"li", ToastState>) {
  */
 function ToastTitle(props: PartProps<"div">) {
   const { region, toast } = useToast("ToastTitle");
-  const current = toast as { id: string; title?: unknown };
-  const id = untrack(() => current.id);
+  const id = untrack(() => toast.id);
   const children = childOf(props);
 
   const rest = {
     ...omit(props, "children"),
     get children() {
-      return (children ?? current.title) as JSX.Element;
+      return (children ?? toast.title) as JSX.Element;
     },
   };
 
   return "children" in props ||
-    (current.title !== null && current.title !== undefined)
+    (toast.title !== null && toast.title !== undefined)
     ? usePart(region, "title", () => ({ id }), rest, "div")
     : null;
 }
@@ -190,21 +190,33 @@ function ToastTitle(props: PartProps<"div">) {
  */
 function ToastDescription(props: PartProps<"div">) {
   const { region, toast } = useToast("ToastDescription");
-  const current = toast as { id: string; description?: unknown };
-  const id = untrack(() => current.id);
+  const id = untrack(() => toast.id);
   const children = childOf(props);
 
   const rest = {
     ...omit(props, "children"),
     get children() {
-      return (children ?? current.description) as JSX.Element;
+      return (children ?? toast.description) as JSX.Element;
     },
   };
 
   return "children" in props ||
-    (current.description !== null && current.description !== undefined)
+    (toast.description !== null && toast.description !== undefined)
     ? usePart(region, "description", () => ({ id }), rest, "div")
     : null;
+}
+
+/**
+ * A progress bar for timed toasts. Animate it with `--toast-duration`;
+ * persistent toasts render no bar.
+ * @experimental
+ */
+function ToastProgress(props: PartProps<"div", ToastProgressState>) {
+  const { region, toast } = useToast("ToastProgress");
+  region.instance.use(toastProgress);
+  const id = untrack(() => toast.id);
+
+  return usePart(region, "progress", () => ({ id }), props, "div");
 }
 
 /**
@@ -217,12 +229,8 @@ function ToastAction(
     ToastActionProps
 ) {
   const { region, toast } = useToast("ToastAction");
-  const current = toast as {
-    id: string;
-    action?: { href?: string; label?: unknown };
-  };
   const id = untrack(() => `ilha-ui-sdk-${(nextToastButtonId += 1)}`);
-  const toastId = untrack(() => current.id);
+  const toastId = untrack(() => toast.id);
 
   const part = () => ({
     id,
@@ -233,7 +241,7 @@ function ToastAction(
 
   const rest = omit(props, "onAction", "dismiss", "children");
   const children = childOf(props);
-  const href = () => current.action?.href;
+  const href = () => toast.action?.href;
 
   const element = {
     render: renderAs(() => (href() ? "a" : "button")),
@@ -245,7 +253,7 @@ function ToastAction(
     },
   };
 
-  return current.action || props.onAction
+  return toast.action || props.onAction
     ? usePart(
         region,
         "action",
@@ -254,7 +262,7 @@ function ToastAction(
           ...element,
           ...rest,
           get children() {
-            return (children ?? current.action?.label) as JSX.Element;
+            return (children ?? toast.action?.label) as JSX.Element;
           },
         },
         "button"
@@ -271,7 +279,7 @@ function ToastClose(
 ) {
   const { region, toast } = useToast("ToastClose");
   const id = untrack(() => `ilha-ui-sdk-${(nextToastButtonId += 1)}`);
-  const toastId = untrack(() => (toast as { id: string }).id);
+  const toastId = untrack(() => toast.id);
   const part = () => ({ id, toast: toastId, action: props.action });
   const rest = omit(props, "action");
 
@@ -295,6 +303,7 @@ export type {
   ToastItem,
   ToastOptions,
   ToastPauseReason,
+  ToastProgressState,
   ToastRegionOptions,
   ToastRegionPrimitive,
   ToastRegionState,
@@ -309,6 +318,7 @@ export {
   ToastAction,
   ToastClose,
   ToastDescription,
+  ToastProgress,
   ToastRegion,
   type ToastRegionProps,
   ToastTitle,

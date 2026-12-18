@@ -8,14 +8,15 @@ export {
   ToastAction,
   ToastClose,
   ToastDescription,
+  ToastProgress,
   ToastRegion,
   type ToastRegionProps,
   ToastTitle,
 } from "./toast-parts.tsx";
 
 export type {
-  Toast as ToastData,
-  ToastAction as ToastActionData,
+  ToastData,
+  ToastActionData,
   ToastActionDetails,
   ToastActionProps,
   ToastButtonState,
@@ -26,6 +27,7 @@ export type {
   ToastItem,
   ToastOptions,
   ToastPauseReason,
+  ToastProgressState,
   ToastRegionOptions,
   ToastRegionPrimitive,
   ToastRegionState,

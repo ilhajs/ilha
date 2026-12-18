@@ -16,31 +16,10 @@ import { atom, untrack } from "ilha";
 import { joinField, useFieldControl } from "./field-context.ts";
 import { createParts, omit, usePart, usePrimitive } from "./primitive.ts";
 import type { PartProps } from "./primitive.ts";
-import { keepControlled } from "./text-control.tsx";
+import { controlProps, keepControlled } from "./text-control.tsx";
+import type { Native } from "./text-control.tsx";
 
 const groupParts = createParts(inputGroup, { clear: "button" });
-
-// Props an input takes that the part replaces.
-type Native<Tag extends "input" | "textarea", State> = Omit<
-  PartProps<Tag, State>,
-  "value" | "defaultValue" | "onSelect"
->;
-
-// A boolean attribute: `true` and `""` set it.
-const isSet = (value: unknown) =>
-  value !== undefined && value !== null && value !== false;
-
-// The states a text field's attributes follow, from its own props and its field's.
-function controlProps(
-  props: { disabled?: unknown; readonly?: unknown; required?: unknown },
-  field: ReturnType<typeof useFieldControl>
-) {
-  return () => ({
-    disabled: isSet(props.disabled) || !!field?.disabled(),
-    readOnly: isSet(props.readonly),
-    required: isSet(props.required),
-  });
-}
 
 /**
  * A native <input>, wired to the Field it's in.

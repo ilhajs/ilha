@@ -10,13 +10,14 @@ import type {
   SliderThumbProps,
   SliderThumbState,
 } from "@ui-sdk/core/slider";
-import { context, createContext } from "ilha";
+import { context, createContext, h, untrack } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
 import {
   joinField,
   useFieldControl,
   useFieldControlId,
+  withLabel,
 } from "./field-context.ts";
 import {
   childOf,
@@ -45,6 +46,29 @@ type DivProps<State> = Omit<
 const ThumbFieldContext = createContext<ReturnType<
   typeof useFieldControl
 > | null>(null);
+
+// Renders a range's root with the field's attributes over its own, then the
+// user's `render`, again when the slider becomes or stops being a range.
+function joinRange(
+  props: Record<string, any>,
+  field: NonNullable<ReturnType<typeof useFieldControl>>,
+  range: () => boolean
+) {
+  const render = untrack(() => props.render);
+
+  return {
+    ...props,
+    render: (merged: Record<string, any>, state: SliderState) => {
+      const joined = range() ? field.props(merged) : merged;
+
+      if (typeof render === "function") {
+        return render(joined, state);
+      }
+
+      return h("div", joined);
+    },
+  };
+}
 
 function withAfter(
   children: JSX.Element | ((state: any) => JSX.Element) | undefined,
@@ -99,16 +123,16 @@ function Slider<Value extends number | number[] = number | number[]>(
     format: props.format,
     locale: props.locale,
     controller: props.controller,
+    thumbInputId: controlId,
   }));
 
   const children = childOf(props);
-
+  const base = omit(props, "children");
   const root = {
-    ...joinField(field, omit(props, "children"), "div"),
+    ...(field ? joinRange(base, field, range) : base),
     get children() {
       return withAfter(children, <SliderInput />);
     },
-    thumbInputId: controlId,
   };
 
   return (
@@ -169,7 +193,7 @@ function SliderThumb(props: DivProps<SliderThumbState> & SliderThumbProps) {
     },
   };
 
-  const input = field ? joinField(field, named, "input") : named;
+  const input = field ? joinField(withLabel(field, {}), named, "input") : named;
   const after = usePart(sliderPrimitive, "thumb-input", thumb, input, "input");
   const children = childOf(props);
 

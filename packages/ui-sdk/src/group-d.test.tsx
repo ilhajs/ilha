@@ -47,7 +47,13 @@ import { fuzzyScore, matchRanges, matchSegments } from "./text-match.ts";
 import { Textarea } from "./textarea.tsx";
 import { TimeInput } from "./time-input.tsx";
 import { Timeline, TimelineItem, TimelineMarker } from "./timeline.tsx";
-import { Region, ToastRegion } from "./toast-parts.tsx";
+import {
+  Region,
+  Toast,
+  ToastProgress,
+  ToastRegion,
+  ToastTitle,
+} from "./toast.tsx";
 import { Toggle } from "./toggle.tsx";
 import {
   TokenInput,
@@ -294,6 +300,37 @@ describe("Timeline", () => {
 });
 
 describe("toast", () => {
+  test("only timed toasts show a progress bar with their duration", async () => {
+    const toaster = createToaster();
+    const ui = render(() => (
+      <ToastRegion toaster={toaster}>
+        {() => (
+          <Toast>
+            <ToastTitle />
+            <ToastProgress class="timer" />
+          </Toast>
+        )}
+      </ToastRegion>
+    ));
+
+    try {
+      await ui.settled();
+      toaster("Stays", { duration: Infinity });
+      toaster("Timed", { duration: 12_000 });
+      await ui.settled();
+      expect(ui.text()).toContain("Stays");
+      const bars = ui.queryAll<HTMLElement>(".timer");
+      expect(bars).toHaveLength(1);
+      expect(bars[0]?.closest("li")?.textContent).toContain("Timed");
+      expect(bars[0]?.style.getPropertyValue("--toast-duration")).toBe(
+        "12000ms"
+      );
+    } finally {
+      toaster.dismiss();
+      ui.unmount();
+    }
+  });
+
   test("region renders toasts and dismisses them", async () => {
     const toaster = createToaster();
     const ui = render(() => <ToastRegion toaster={toaster} />);
@@ -387,6 +424,31 @@ describe("TokenInput", () => {
 });
 
 describe("Toolbar", () => {
+  test("a disabled toolbar group disables its segmented control", async () => {
+    const ui = render(() => (
+      <Toolbar aria-label="Layout">
+        <ToolbarGroup disabled>
+          <SegmentedControl defaultValue="list" aria-label="View">
+            <SegmentedControlItem value="list">List</SegmentedControlItem>
+            <SegmentedControlItem value="grid">Grid</SegmentedControlItem>
+          </SegmentedControl>
+        </ToolbarGroup>
+      </Toolbar>
+    ));
+
+    try {
+      await ui.settled();
+      const items = ui.queryAll<HTMLButtonElement>('[role="radio"]');
+      expect(items).toHaveLength(2);
+      expect(items[1]?.getAttribute("aria-disabled")).toBe("true");
+      items[1]?.click();
+      await ui.settled();
+      expect(items[0]?.getAttribute("aria-checked")).toBe("true");
+    } finally {
+      ui.unmount();
+    }
+  });
+
   test("renders buttons and a group", async () => {
     const ui = render(() => (
       <Toolbar aria-label="Edit">

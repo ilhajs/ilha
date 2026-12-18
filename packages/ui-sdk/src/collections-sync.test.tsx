@@ -1,5 +1,5 @@
-// Collections-sync tests: behavior parity with `@ui-sdk/solid` beta.24 for
-// the list/menu/tree slice (menu, menubar, select, combobox, listbox,
+// Collections-sync tests: behavior parity with `@ui-sdk/solid` through beta.25
+// for the list/menu/tree slice (menu, menubar, select, combobox, listbox,
 // autocomplete, command, trigger-menu, form-inputs, list-text, tree,
 // async-options). Each describe maps to an upstream commit in the sync batch.
 import { describe, expect, test } from "bun:test";
@@ -18,14 +18,24 @@ import {
 import type { AutocompleteValueChangeDetails } from "./autocomplete.tsx";
 import {
   Combobox,
+  ComboboxArrow,
   ComboboxChip,
   ComboboxChipRemove,
   ComboboxChips,
+  ComboboxClear,
   ComboboxContent,
+  ComboboxEmpty,
   ComboboxGroup,
   ComboboxInput,
   ComboboxItem,
+  ComboboxItemIndicator,
+  ComboboxItemText,
+  ComboboxLabel,
+  ComboboxList,
   ComboboxSelectAll,
+  ComboboxStatus,
+  ComboboxTrigger,
+  ComboboxValue,
 } from "./combobox.tsx";
 import {
   Command,
@@ -47,12 +57,20 @@ import {
 } from "./menu.tsx";
 import {
   Select,
+  SelectArrow,
+  SelectClear,
   SelectContent,
+  SelectEmpty,
   SelectGroup,
+  SelectInput,
   SelectItem,
+  SelectItemIndicator,
+  SelectItemText,
+  SelectList,
   SelectScrollDownArrow,
   SelectScrollUpArrow,
   SelectSelectAll,
+  SelectStatus,
   SelectTrigger,
   SelectValue,
 } from "./select.tsx";
@@ -746,6 +764,416 @@ describe("select scroll arrows (e5c01c9a)", () => {
     expect(ui.query('[data-slot="select-scroll-down-arrow"]') !== null).toBe(
       true
     );
+    ui.unmount();
+  });
+});
+
+const comboboxPlans = [
+  { value: "basic", label: "Basic" },
+  { value: "pro", label: "Pro Plan" },
+];
+
+const selectFruits = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+];
+
+describe("combobox lazy parts (beta.25)", () => {
+  test("every combobox part renders its slot on the server", async () => {
+    const html = await renderToString(() => (
+      <Combobox items={comboboxPlans} defaultOpen defaultValue="basic">
+        <ComboboxLabel>Plan</ComboboxLabel>
+        <ComboboxInput />
+        <ComboboxTrigger>Toggle</ComboboxTrigger>
+        <ComboboxClear keepMounted>Clear</ComboboxClear>
+        <ComboboxValue>
+          {(state) => <span data-combobox-value>{state.label}</span>}
+        </ComboboxValue>
+        <ComboboxContent>
+          <ComboboxArrow />
+          <ComboboxList>
+            <ComboboxItem value="basic" label="Basic">
+              <ComboboxItemText />
+              <ComboboxItemIndicator keepMounted>✓</ComboboxItemIndicator>
+            </ComboboxItem>
+          </ComboboxList>
+          <ComboboxEmpty>No matches</ComboboxEmpty>
+          <ComboboxStatus>{(state) => `results:${state.count}`}</ComboboxStatus>
+        </ComboboxContent>
+      </Combobox>
+    ));
+
+    expect(html).toContain('data-slot="combobox-label"');
+    expect(html).toContain('data-slot="combobox-trigger"');
+    expect(html).toContain('data-slot="combobox-clear"');
+    expect(html).toContain('data-slot="combobox-item-text"');
+    expect(html).toContain('data-slot="combobox-item-indicator"');
+    expect(html).toContain('data-slot="combobox-arrow"');
+    expect(html).toContain('data-slot="combobox-empty"');
+    expect(html).toContain('data-slot="combobox-status"');
+    expect(html).toContain("data-combobox-value");
+    expect(html).toContain("Basic");
+    expect(html).toMatch(/results:\d+/u);
+    expect(html.match(/data-slot="combobox-list"/gu)?.length ?? 0).toBe(1);
+    expect(html).not.toContain("keepmounted");
+  });
+
+  test("filtering, selection and clear update the lazy parts", async () => {
+    let picked: unknown = "unset";
+
+    const ui = render(() => (
+      <Combobox
+        items={comboboxPlans}
+        defaultOpen
+        onValueChange={(next: unknown) => {
+          picked = next;
+        }}
+      >
+        <ComboboxLabel>Plan</ComboboxLabel>
+        <ComboboxInput />
+        <ComboboxClear>Clear</ComboboxClear>
+        <ComboboxValue>
+          {(state) => <span data-combobox-value>{state.labels.join("|")}</span>}
+        </ComboboxValue>
+        <ComboboxTrigger>Toggle</ComboboxTrigger>
+        <ComboboxContent keepMounted>
+          <ComboboxList>
+            <ComboboxItem value="basic" label="Basic">
+              <ComboboxItemText />
+              <ComboboxItemIndicator>✓</ComboboxItemIndicator>
+            </ComboboxItem>
+            <ComboboxItem value="pro" label="Pro Plan">
+              <ComboboxItemText />
+              <ComboboxItemIndicator>✓</ComboboxItemIndicator>
+            </ComboboxItem>
+          </ComboboxList>
+          <ComboboxEmpty>No matches</ComboboxEmpty>
+          <ComboboxStatus>{(state) => `${state.count} results`}</ComboboxStatus>
+          <ComboboxArrow />
+        </ComboboxContent>
+      </Combobox>
+    ));
+
+    await ui.settled();
+
+    const input = ui.query<HTMLInputElement>('[data-slot="combobox-input"]');
+    const label = ui.query<HTMLLabelElement>('[data-slot="combobox-label"]');
+
+    expect(label?.getAttribute("for")).toBe(input?.id);
+    expect(input?.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      ui.query('[data-slot="combobox-trigger"]')?.getAttribute("type")
+    ).toBe("button");
+    expect(ui.query('[data-slot="combobox-arrow"]')).not.toBe(null);
+    expect(ui.queryAll('[data-slot="combobox-item-indicator"]').length).toBe(0);
+    expect(
+      ui.query('[data-slot="combobox-empty"]:not([data-empty])')
+    ).not.toBeNull();
+    expect(
+      ui.query('[data-slot="combobox-status"]')?.getAttribute("aria-live")
+    ).toBe("polite");
+
+    await ui.input('[data-slot="combobox-input"]', "ba");
+    await ui.settled();
+    expect(ui.query('[data-slot="combobox-item-text"] mark')?.textContent).toBe(
+      "Ba"
+    );
+
+    const basic = ui
+      .queryAll('[role="option"]')
+      .find((option) => option.textContent?.includes("Basic"));
+
+    basic?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await ui.settled();
+    expect(picked).toBe("basic");
+    expect(input?.value).toBe("Basic");
+    expect(ui.query("[data-combobox-value]")?.textContent).toBe("Basic");
+    expect(ui.queryAll('[data-slot="combobox-item-indicator"]').length).toBe(1);
+    expect(
+      ui.query<HTMLElement>('[data-slot="combobox-item-indicator"]')?.dataset
+        .selected
+    ).toBe("");
+    expect(ui.query('[data-slot="combobox-clear"]')).not.toBe(null);
+
+    await ui.click('[data-slot="combobox-trigger"]');
+    await ui.settled();
+    await ui.input('[data-slot="combobox-input"]', "zzz");
+    await ui.settled();
+    expect(
+      ui.query<HTMLElement>('[data-slot="combobox-empty"]')?.dataset.empty
+    ).toBe("");
+    expect(ui.query('[data-slot="combobox-empty"]')?.textContent).toContain(
+      "No matches"
+    );
+
+    ui.query('[data-slot="combobox-clear"]')?.dispatchEvent(
+      new MouseEvent("click", { bubbles: true })
+    );
+    await ui.settled();
+    expect(picked).toBe(null);
+    expect(input?.value).toBe("");
+    expect(ui.query('[data-slot="combobox-clear"]')).toBe(null);
+    expect(ui.query("[data-combobox-value]")?.textContent).toBe("");
+    ui.unmount();
+  });
+
+  test("a clear part added after the first render installs its feature", async () => {
+    let setShow!: (next: boolean) => void;
+    let cleared = false;
+
+    const ui = render(() => {
+      const show = atom(false);
+      setShow = (next: boolean) => show.set(next);
+
+      return (
+        <Combobox
+          items={comboboxPlans}
+          defaultValue="basic"
+          onValueChange={(next: unknown) => {
+            cleared = next === null;
+          }}
+        >
+          <ComboboxInput aria-label="Plan" />
+          {show() ? <ComboboxClear>Clear</ComboboxClear> : null}
+        </Combobox>
+      );
+    });
+
+    await ui.settled();
+    expect(ui.query('[data-slot="combobox-clear"]')).toBe(null);
+
+    setShow(true);
+    await ui.settled();
+
+    const clear = ui.query('[data-slot="combobox-clear"]');
+
+    expect(clear?.getAttribute("type")).toBe("button");
+    clear?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await ui.settled();
+    expect(cleared).toBe(true);
+    ui.unmount();
+  });
+});
+
+describe("select search and lazy parts (beta.25)", () => {
+  test("search and lazy parts render on the server", async () => {
+    const html = await renderToString(() => (
+      <Select items={selectFruits} defaultOpen>
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent initialFocus="none" finalFocus="none">
+          <SelectInput aria-label="Filter" />
+          <SelectList>
+            <SelectItem value="apple" label="Apple">
+              <SelectItemText />
+              <SelectItemIndicator keepMounted>✓</SelectItemIndicator>
+            </SelectItem>
+          </SelectList>
+          <SelectEmpty>No fruit</SelectEmpty>
+          <SelectStatus>{(state) => `status:${state.status}`}</SelectStatus>
+          <SelectClear keepMounted>Clear</SelectClear>
+          <SelectArrow />
+        </SelectContent>
+      </Select>
+    ));
+
+    expect(html).toContain('data-slot="select-input"');
+    expect(html).toContain('data-slot="select-list"');
+    expect(html).toContain('data-slot="select-empty"');
+    expect(html).toContain('data-slot="select-status"');
+    expect(html).toContain("status:idle");
+    expect(html).toContain('data-slot="select-clear"');
+    expect(html).toContain('data-slot="select-arrow"');
+    expect(html).toContain('data-slot="select-item-text"');
+    expect(html).toContain('data-slot="select-item-indicator"');
+    expect(html.match(/data-slot="select-list"/gu)?.length ?? 0).toBe(1);
+    expect(html).not.toContain("keepmounted");
+    expect(html).not.toMatch(/initialfocus|finalfocus/iu);
+  });
+
+  test("search filters, marks, selects and clears", async () => {
+    let picked: unknown = "unset";
+
+    const ui = render(() => (
+      <Select
+        items={selectFruits}
+        defaultOpen
+        onValueChange={(next: unknown) => {
+          picked = next;
+        }}
+      >
+        <SelectTrigger aria-label="Fruit">
+          <SelectValue placeholder="Pick" />
+        </SelectTrigger>
+        <SelectClear>Clear</SelectClear>
+        <SelectContent>
+          <SelectInput aria-label="Filter" />
+          <SelectList>
+            <SelectItem value="apple" label="Apple">
+              <SelectItemText />
+            </SelectItem>
+            <SelectItem value="banana" label="Banana">
+              <SelectItemText />
+            </SelectItem>
+          </SelectList>
+          <SelectEmpty>No fruit</SelectEmpty>
+          <SelectStatus>{(state) => `${state.count} results`}</SelectStatus>
+          <SelectArrow />
+        </SelectContent>
+      </Select>
+    ));
+
+    await ui.settled();
+    expect(ui.query('[data-slot="select-input"]')?.getAttribute("role")).toBe(
+      "combobox"
+    );
+    expect(ui.query('[data-slot="select-list"]')?.getAttribute("role")).toBe(
+      "listbox"
+    );
+    expect(ui.query('[data-slot="select-clear"]')).toBe(null);
+    expect(
+      ui.query('[data-slot="select-status"]')?.getAttribute("aria-live")
+    ).toBe("polite");
+
+    await ui.input('[data-slot="select-input"]', "ap");
+    await ui.settled();
+    expect(ui.query('[data-slot="select-item-text"] mark')?.textContent).toBe(
+      "Ap"
+    );
+    const visible = ui
+      .queryAll('[role="option"]')
+      .filter((option) => !option.hasAttribute("hidden"));
+
+    expect(visible.length).toBe(1);
+    expect(visible[0]?.textContent).toBe("Apple");
+
+    visible[0]?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    await ui.settled();
+    expect(picked).toBe("apple");
+    expect(ui.query('[data-slot="select-trigger"]')?.textContent).toContain(
+      "Apple"
+    );
+    expect(ui.query('[data-slot="select-clear"]')).not.toBe(null);
+
+    ui.query('[data-slot="select-clear"]')?.dispatchEvent(
+      new MouseEvent("click", { bubbles: true })
+    );
+    await ui.settled();
+    expect(picked).toBe(null);
+    expect(ui.query('[data-slot="select-clear"]')).toBe(null);
+    expect(ui.query('[data-slot="select-trigger"]')?.textContent).toContain(
+      "Pick"
+    );
+    ui.unmount();
+  });
+
+  test("empty and status follow the search", async () => {
+    const ui = render(() => (
+      <Select items={selectFruits} defaultOpen>
+        <SelectTrigger aria-label="Fruit">
+          <SelectValue placeholder="Pick" />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectInput aria-label="Filter" />
+          <SelectList>
+            <SelectItem value="apple" label="Apple">
+              Apple
+            </SelectItem>
+            <SelectItem value="banana" label="Banana">
+              Banana
+            </SelectItem>
+          </SelectList>
+          <SelectEmpty>No fruit</SelectEmpty>
+          <SelectStatus>{(state) => `${state.count} results`}</SelectStatus>
+        </SelectContent>
+      </Select>
+    ));
+
+    await ui.settled();
+    const empty = () => ui.query<HTMLElement>('[data-slot="select-empty"]');
+
+    expect(empty()?.matches(":not([data-empty])")).toBe(true);
+    expect(ui.query('[data-slot="select-status"]')?.textContent).toMatch(
+      /\d+ results/u
+    );
+
+    await ui.input('[data-slot="select-input"]', "zz");
+    await ui.settled();
+    expect(empty()?.dataset.empty).toBe("");
+    expect(empty()?.textContent).toContain("No fruit");
+    ui.unmount();
+  });
+
+  test("select search installs when its first part later renders", async () => {
+    let setShow!: (next: boolean) => void;
+
+    const ui = render(() => {
+      const show = atom(false);
+      setShow = (next: boolean) => show.set(next);
+
+      return (
+        <Select items={selectFruits} defaultOpen>
+          <SelectTrigger aria-label="Fruit">
+            <SelectValue placeholder="Pick" />
+          </SelectTrigger>
+          <SelectContent>
+            {show() ? <SelectInput aria-label="Filter" /> : null}
+            <SelectItem value="apple" label="Apple">
+              Apple
+            </SelectItem>
+            <SelectItem value="banana" label="Banana">
+              Banana
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      );
+    });
+
+    await ui.settled();
+    expect(ui.query('[data-slot="select-input"]')).toBe(null);
+
+    setShow(true);
+    await ui.settled();
+
+    const input = ui.query('[data-slot="select-input"]');
+
+    expect(input?.getAttribute("role")).toBe("combobox");
+    await ui.input('[data-slot="select-input"]', "ba");
+    await ui.settled();
+    const visible = ui
+      .queryAll('[role="option"]')
+      .filter((option) => !option.hasAttribute("hidden"));
+
+    expect(visible.length).toBe(1);
+    expect(visible[0]?.textContent).toContain("Banana");
+    ui.unmount();
+  });
+
+  test("content forwards initialFocus to core", async () => {
+    const ui = render(() => (
+      <Select items={selectFruits}>
+        <SelectTrigger aria-label="Fruit">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent initialFocus="none" finalFocus="none">
+          <SelectItem value="apple" label="Apple">
+            Apple
+          </SelectItem>
+        </SelectContent>
+      </Select>
+    ));
+
+    await ui.settled();
+    const trigger = ui.query<HTMLElement>('[data-slot="select-trigger"]');
+
+    trigger?.focus();
+    trigger?.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+    await ui.settled();
+    expect(ui.query('[data-slot="select-content"]')).not.toBe(null);
+    expect(document.activeElement).toBe(trigger);
     ui.unmount();
   });
 });

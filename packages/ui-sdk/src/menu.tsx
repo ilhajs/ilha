@@ -9,6 +9,7 @@
 import { formatShortcut } from "@ui-sdk/core";
 import { menu as menuPrimitive } from "@ui-sdk/core/menu";
 import type {
+  MenuArrowState,
   MenuCheckboxItemProps,
   MenuCheckboxItemState,
   MenuContentProps,
@@ -33,6 +34,7 @@ import type {
   MenuTriggerState,
 } from "@ui-sdk/core/menu";
 import {
+  menuArrow,
   menuCheckable,
   menuContextTrigger,
   menuItemIcons,
@@ -43,6 +45,7 @@ import type { JSX } from "ilha/jsx-runtime";
 import {
   useControllerEntry,
   useControllerTarget,
+  withTarget,
 } from "./controller-target.ts";
 import { MenubarContext } from "./menubar-context.ts";
 import {
@@ -120,20 +123,6 @@ type MenuProps = MenuOptions & {
   children?: JSX.Element;
 };
 
-// One-shot renderer plugin install: `instance.use` adds behavior once, but a
-// component body re-runs on every tick, so guard it per handle.
-function usePlugin(
-  handle: { instance: { use: (plugin: any) => void } },
-  plugin: any
-) {
-  const installed = atom.lazy(() => ({ value: false }), { snapshot: false });
-
-  if (!installed().value) {
-    installed().value = true;
-    handle.instance.use(plugin);
-  }
-}
-
 let nextMenuId = 0;
 
 // Made once per component: a new id each render would make a new part each
@@ -162,17 +151,23 @@ function Menu(props: MenuProps) {
   useControllerEntry(() => props.controller, menu);
   const apple = appleSignal(menu);
   // Written by a MenuContent among the menu's children, while the children
-  // render. A plain flag carries it to the render that follows them (server
-  // and first paint too), and the atom to later mounts and unmounts.
-  let present = false;
+  // render. A count, so one content unmounting doesn't clear another still
+  // mounted. The object carries the count to the render that follows the
+  // children (server and first paint too), and the atom to later changes.
+  const contentState = atom.lazy(() => ({ count: 0 }), {
+    snapshot: false,
+  })();
   const hasContent = atom(false, { snapshot: false });
 
   const setHasContent = (next: boolean) => {
-    if (present !== next) {
-      present = next;
+    const before = contentState.count > 0;
+    contentState.count = Math.max(0, contentState.count + (next ? 1 : -1));
+    const after = contentState.count > 0;
+
+    if (before !== after) {
       queueMicrotask(() => {
         try {
-          hasContent.set(next);
+          hasContent.set(after);
         } catch {
           // The menu unmounted before the tick ran: the atom is gone with it.
         }
@@ -196,7 +191,7 @@ function Menu(props: MenuProps) {
                 {children as JSX.Element}
                 <MenuOwnContent
                   items={items}
-                  has={() => !present && !hasContent()}
+                  has={() => contentState.count === 0 && !hasContent()}
                 />
               </OwnContentContext.Provider>
             </MenubarContext.Provider>
@@ -279,11 +274,11 @@ function MenuTrigger(
   );
 
   const id = useMenuId();
-  const current = menu();
 
-  // Until the menu it names mounts, a trigger outside the menu is a plain button.
-  return current
-    ? triggerPart(
+  return withTarget(
+    menu,
+    (current) =>
+      triggerPart(
         current,
         "trigger",
         "button",
@@ -295,8 +290,10 @@ function MenuTrigger(
           shortcut: props.shortcut,
         }),
         rest
-      )
-    : renderStatic(
+      ),
+    // Until the menu it names mounts, a trigger outside the menu is a plain button.
+    () =>
+      renderStatic(
         "button",
         () => ({
           attrs: {},
@@ -312,7 +309,8 @@ function MenuTrigger(
             return (props.disabled && props.focusableWhenDisabled) || undefined;
           },
         }
-      );
+      )
+  );
 }
 
 /**
@@ -329,32 +327,34 @@ function MenuContextTrigger(
 
   const rest = omit(props, "disabled", "payload", "controller");
   const id = useMenuId();
-  const current = menu();
 
-  if (!current) {
+  return withTarget(
+    menu,
+    (current) => {
+      current.instance.use(menuContextTrigger);
+
+      return triggerPart(
+        current,
+        "context-trigger",
+        "div",
+        () => ({
+          id,
+          disabled: props.disabled,
+          payload: props.payload,
+        }),
+        rest
+      );
+    },
     // Until the menu it names mounts, a context trigger outside the menu is a plain div.
-    return renderStatic(
-      "div",
-      () => ({
-        attrs: {},
-        state: { open: false, disabled: !!props.disabled },
-      }),
-      rest
-    );
-  }
-
-  usePlugin(current, menuContextTrigger);
-
-  return triggerPart(
-    current,
-    "context-trigger",
-    "div",
-    () => ({
-      id,
-      disabled: props.disabled,
-      payload: props.payload,
-    }),
-    rest
+    () =>
+      renderStatic(
+        "div",
+        () => ({
+          attrs: {},
+          state: { open: false, disabled: !!props.disabled },
+        }),
+        rest
+      )
   );
 }
 
@@ -406,13 +406,26 @@ function MenuContent<Payload = unknown>(
   );
 
   // Submenus render inside their parent's content.
-  const nested = menu.api.parentMenu() !== undefined;
+  const { nested } = menu.state;
   // A root content tells its menu it's there, while the children render, so
   // a following own-content part sees it on the server and the first paint
   // too. A submenu's content is no menu's own content. Unregistered on unmount.
   const register = nested ? null : context(OwnContentContext)()?.register;
-  register?.(true);
-  watch.once(() => () => register?.(false));
+  const entry = atom.lazy(() => ({ registered: false }), {
+    snapshot: false,
+  })();
+
+  if (register && !entry.registered) {
+    entry.registered = true;
+    register(true);
+  }
+
+  watch.once(() => () => {
+    if (register && entry.registered) {
+      entry.registered = false;
+      register(false);
+    }
+  });
   const open = menu.present("content", content);
   const element = usePart(menu, "content", content, rest, "div");
 
@@ -488,7 +501,7 @@ function MenuCheckboxItem(
     MenuCheckboxItemProps
 ) {
   const menu = useMenu();
-  usePlugin(menu, menuCheckable);
+  menu.instance.use(menuCheckable);
 
   const item = () => ({
     value: props.value,
@@ -532,7 +545,7 @@ function MenuRadioGroup<T extends string = string>(
     MenuRadioGroupProps<T>
 ) {
   const menu = useMenu();
-  usePlugin(menu, menuCheckable);
+  menu.instance.use(menuCheckable);
   const generated = useMenuId();
   const group = () => props.name ?? generated;
 
@@ -579,7 +592,7 @@ function MenuRadioItem(
     MenuRadioItemProps
 ) {
   const menu = useMenu();
-  usePlugin(menu, menuCheckable);
+  menu.instance.use(menuCheckable);
   const radioGroup = context(RadioGroupContext)();
 
   if (!radioGroup) {
@@ -625,7 +638,7 @@ function MenuItemIndicator(
   props: PartProps<"span", MenuItemIndicatorState> & MenuItemIndicatorProps
 ) {
   const menu = useMenu();
-  usePlugin(menu, menuCheckable);
+  menu.instance.use(menuCheckable);
   const id = useMenuId();
   const item = context(ItemContext)();
 
@@ -661,7 +674,7 @@ function MenuItemIcon(
   props: PartProps<"span", MenuItemIconState> & MenuItemIconProps
 ) {
   const menu = useMenu();
-  usePlugin(menu, menuItemIcons);
+  menu.instance.use(menuItemIcons);
   const id = useMenuId();
 
   return usePart(
@@ -671,6 +684,16 @@ function MenuItemIcon(
     omit(props, "mirror"),
     "span"
   );
+}
+
+/**
+ * An arrow on the content's edge that points at the trigger.
+ * @experimental
+ */
+function MenuArrow(props: PartProps<"div", MenuArrowState>) {
+  const menu = useMenu();
+  menu.instance.use(menuArrow);
+  return usePart(menu, "arrow", undefined, props, "div");
 }
 
 /**
@@ -930,6 +953,7 @@ export { createMenuController } from "@ui-sdk/core/menu";
 
 export type {
   MenuApi,
+  MenuArrowState,
   MenuCheckboxItemProps,
   MenuCheckboxItemState,
   MenuActionDetails,
@@ -968,6 +992,7 @@ export type {
 
 export {
   Menu,
+  MenuArrow,
   MenuCheckboxItem,
   MenuContent,
   MenuContextTrigger,

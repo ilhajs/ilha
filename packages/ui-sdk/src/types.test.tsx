@@ -5,19 +5,32 @@ import * as stylex from "@stylexjs/stylex";
 import { render } from "ilha/test";
 
 import { Button } from "./button.tsx";
+import { Input } from "./input.tsx";
+import { PasswordInput, PasswordInputControl } from "./password-input.tsx";
 import {
   SegmentedControl,
   SegmentedControlItem,
 } from "./segmented-control.tsx";
 import { Slider } from "./slider.tsx";
 import { Switch, SwitchThumb } from "./switch.tsx";
+import { Textarea } from "./textarea.tsx";
 
 const compiledStyle = {
   $$css: true,
   color: "x1color",
 } as unknown as stylex.StyleXStyles;
 
+const readInputSelection = (event: Event) => event.currentTarget;
+
 const TypeAnchors = () => {
+  const okInputSelect = <Input onSelect={readInputSelection} />;
+  const okTextareaSelect = <Textarea onSelect={readInputSelection} />;
+  const okPasswordSelect = (
+    <PasswordInput>
+      <PasswordInputControl onSelect={readInputSelection} />
+    </PasswordInput>
+  );
+
   const okButton = (
     <Button
       class={(state) => (state.disabled ? "is-disabled" : "is-active")}
@@ -64,7 +77,17 @@ const TypeAnchors = () => {
     <Slider min="zero" />
   );
 
-  return [okButton, okSwitch, okSegmented, badSwitch, badSegmented, badSlider];
+  return [
+    okButton,
+    okInputSelect,
+    okPasswordSelect,
+    okSwitch,
+    okSegmented,
+    okTextareaSelect,
+    badSwitch,
+    badSegmented,
+    badSlider,
+  ];
 };
 
 void TypeAnchors;
