@@ -2,6 +2,7 @@ import type {
   Attrs,
   OptionsOf,
   Part,
+  PartAttributes,
   Primitive,
   PropSpec,
   PropsOf,
@@ -56,9 +57,12 @@ import {
 } from "@ui-sdk/core/renderer";
 import type { PrimitiveGeneric } from "@ui-sdk/core/renderer";
 import { atom, context, createContext, h, untrack, watch } from "ilha";
+import type { IlhaContext } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 import { getFiber } from "ilha/renderer";
 import type { FiberLocal } from "ilha/renderer";
+
+export type { PartAttributes } from "@ui-sdk/core";
 
 // ilha 0.17 types `h` per intrinsic tag. Parts carry their tag as a runtime
 // string from @ui-sdk/core (always an HTML element name, e.g. "button"), so the
@@ -482,6 +486,9 @@ interface PrimitiveHandle<P extends Primitive> {
 
 const noProps = () => ({});
 
+// Marks a `slot()` call with no resolved provider, so it finds the nearest one.
+const NO_GIVEN = Symbol("no-given");
+
 /**
  * Creates an instance of a primitive for this component, keeps its options
  * current, and destroys it when the component unmounts. Pass the options as
@@ -525,6 +532,16 @@ function usePrimitive<P extends Primitive>(
     untrack(() => {
       (instance as { setOptions: (next: unknown) => void }).setOptions(next);
     });
+  }
+
+  // Kept for a part outside the provider, like a trigger connected by a
+  // controller, with no provider of its own.
+  const rootGiven = useGiven(primitive);
+
+  if (rootGiven) {
+    givenAround.set(instance, rootGiven);
+  } else {
+    givenAround.delete(instance);
   }
 
   // Destroy the instance and release every part subscription on unmount.
@@ -739,7 +756,11 @@ function usePrimitive<P extends Primitive>(
       return (instance as unknown as { get: () => TypesOf<P>["state"] }).get();
     },
     present(name, props = noProps as never) {
-      tick();
+      // A controller in another island notifies its parts through the
+      // connection, not through an atom belonging to the owner's registry.
+      if (getFiber().registry === fiber.registry) {
+        tick();
+      }
       const entry = subFor(name as string, props as () => unknown);
 
       return untrack(() =>
@@ -749,8 +770,20 @@ function usePrimitive<P extends Primitive>(
         )
       );
     },
-    slot(name, props = noProps as never, user = {}) {
-      tick();
+    slot(
+      name,
+      props = noProps as never,
+      supplied = {},
+      given: PartAttributes | null | typeof NO_GIVEN = NO_GIVEN
+    ) {
+      const near: PartAttributes | null =
+        typeof given === "symbol" ? (useGiven(primitive) ?? rootGiven) : given;
+
+      const user = near ? givenProps(near, name as string, supplied) : supplied;
+
+      if (getFiber().registry === fiber.registry) {
+        tick();
+      }
       const entry = subFor(name as string, props as () => unknown);
       const { part } = entry;
       // Handlers are stable per slot entry. User handlers run first and can
@@ -805,7 +838,8 @@ function usePrimitive<P extends Primitive>(
         return toIlhaProps(
           yieldToAuthor(
             combined,
-            (key: string) => user[key] !== null && user[key] !== undefined
+            (key: string) => user[key] !== null && user[key] !== undefined,
+            (key: string) => user[key]
           )
         );
       });
@@ -1179,6 +1213,166 @@ function scopeOf(primitive: Primitive) {
   return scopeContext;
 }
 
+// What a `PartAttributesProvider` gives its parts, wrapped so reading the
+// context never calls the function as an atom updater.
+interface GivenAttributes {
+  attributes: PartAttributes;
+}
+
+const partAttributes = new WeakMap<
+  Primitive,
+  IlhaContext<GivenAttributes | null>
+>();
+
+function givenContextOf(primitive: Primitive) {
+  let givenContext = partAttributes.get(primitive);
+
+  if (!givenContext) {
+    partAttributes.set(
+      primitive,
+      (givenContext = createContext<GivenAttributes | null>(null))
+    );
+  }
+
+  return givenContext;
+}
+
+function useGiven(primitive: Primitive) {
+  const given = context(givenContextOf(primitive))();
+
+  return given?.attributes ?? null;
+}
+
+// The function a provider around each root gave, for a part outside it.
+const givenAround = new WeakMap<object, PartAttributes>();
+
+/**
+ * Gives every part of a primitive inside it its props, like the classes of a
+ * theme, without a component around each part. The nearest one wins, and
+ * other primitives' parts are left alone. A part's children aren't among the
+ * props the function gets: they stay as they are.
+ * @example
+ * <PartAttributesProvider
+ *   primitive={tabs}
+ *   attributes={(slot, props) => ({
+ *     ...props,
+ *     class: [theme[slot], props.class],
+ *   })}
+ * >
+ *   <Tabs />
+ * </PartAttributesProvider>
+ * @experimental
+ */
+function PartAttributesProvider<P extends Primitive>(props: {
+  primitive: P;
+  attributes: PartAttributes<P>;
+  children?: JSX.Element;
+}) {
+  const Given = givenContextOf(untrack(() => props.primitive));
+  const attributes: PartAttributes = (slot, given) =>
+    props.attributes(slot as never, given);
+
+  return provided(
+    h(
+      Given.Provider as (props: {
+        value: GivenAttributes;
+        children?: JSX.Element;
+      }) => JSX.Element,
+      {
+        children: props.children,
+        value: { attributes },
+      }
+    )
+  );
+}
+
+// Its children stay out: reading them here would create them outside the
+// part, and again on every change. A class or a style given as a function of
+// state reaches the function resolved, for every state.
+function givenProps(
+  given: PartAttributes,
+  slot: string,
+  props: Record<string, any>
+): Record<string, any> {
+  const rest = omit(props, "children");
+  const stateClass = typeof rest.class === "function" ? rest.class : undefined;
+  const stateClassName =
+    typeof rest.className === "function" ? rest.className : undefined;
+  const stateStyle = typeof rest.style === "function" ? rest.style : undefined;
+  let result: Record<string, any>;
+
+  if (
+    stateClass === undefined &&
+    stateClassName === undefined &&
+    stateStyle === undefined
+  ) {
+    result = given(slot, rest);
+  } else {
+    const base = { ...rest };
+
+    if (stateClass !== undefined) {
+      base.class = undefined;
+    }
+
+    if (stateClassName !== undefined) {
+      base.className = undefined;
+    }
+
+    if (stateStyle !== undefined) {
+      base.style = undefined;
+    }
+
+    const byState = (state: unknown) => {
+      const stateProps = { ...rest };
+
+      if (stateClass !== undefined) {
+        stateProps.class = stateClass(state);
+      }
+
+      if (stateClassName !== undefined) {
+        stateProps.className = stateClassName(state);
+      }
+
+      if (stateStyle !== undefined) {
+        stateProps.style = stateStyle(state);
+      }
+
+      return given(slot, stateProps);
+    };
+
+    result = { ...given(slot, base) };
+    if (stateClass !== undefined) {
+      result.class = (state: unknown) => byState(state).class;
+    }
+    if (stateClassName !== undefined) {
+      result.className = (state: unknown) => byState(state).className;
+    }
+    if (stateStyle !== undefined) {
+      result.style = (state: unknown) => byState(state).style;
+    }
+  }
+
+  const merged: Record<string, any> = { ...result };
+
+  // Its `ref` and `render` aren't the theme's to drop either.
+  if (!("ref" in merged)) {
+    merged.ref = props.ref;
+  }
+
+  if (!("render" in merged)) {
+    merged.render = props.render;
+  }
+
+  // Its children stay as they are, read when rendered.
+  Object.defineProperty(merged, "children", {
+    configurable: true,
+    enumerable: true,
+    get: () => props.children,
+  });
+
+  return merged;
+}
+
 // A parser function reads an attribute, which only custom elements have.
 const kindOf = (spec: PropSpec) => {
   if (typeof spec === "string") {
@@ -1229,6 +1423,10 @@ function providersOf(primitive: Primitive) {
   }
 
   return slots;
+}
+
+function sharesProps(primitive: Primitive, slot: string) {
+  providersOf(primitive).add(slot);
 }
 
 // Each primitive's slots with a `"key"` prop, a list item's value, whose
@@ -1292,7 +1490,8 @@ function renderSlot(
   slot: string,
   part: () => Record<string, unknown>,
   props: Record<string, any>,
-  tag: string
+  tag: string,
+  given: PartAttributes | null
 ) {
   const state = slotState(
     owner.instance as unknown as {
@@ -1302,21 +1501,26 @@ function renderSlot(
     part
   );
 
+  // `usePart` passes the provider resolved for its part, so a connected part
+  // keeps its root's provider rather than one around where it sits.
+  const slotPart = owner.slot as unknown as (
+    name: string,
+    props: () => unknown,
+    user: Record<string, any>,
+    given: PartAttributes | null
+  ) => Record<string, any>;
+  const element = () =>
+    renderElement(tag, slotPart(slot, part, props, given), state);
+
   const definition = (
     owner.primitive.slots as Record<string, { present?: unknown }> | undefined
   )?.[slot];
 
   if (definition && !definition.present) {
-    return renderElement(
-      tag,
-      owner.slot(slot as never, part as never, props),
-      state
-    );
+    return element();
   }
 
-  return owner.present(slot as never, part as never)
-    ? renderElement(tag, owner.slot(slot as never, part as never, props), state)
-    : null;
+  return owner.present(slot as never, part as never) ? element() : null;
 }
 
 /**
@@ -1364,11 +1568,18 @@ function usePart<
     );
   }
 
+  // Inside its root, a part takes the nearest provider above it, like one a
+  // toast's own component renders. The root's part and one connected through
+  // a controller, the root's.
+  const given =
+    (owner === scope?.handle && useGiven(primitive)) ||
+    givenAround.get(owner.instance) ||
+    null;
   const slotPropsFn = part as () => Record<string, unknown>;
   const provides = providersOf(primitive).has(slot as string);
 
   if (owner === scope?.handle && !provides) {
-    return renderSlot(owner, slot as string, slotPropsFn, props, tag);
+    return renderSlot(owner, slot as string, slotPropsFn, props, tag, given);
   }
 
   // A root written by hand shares its instance with the parts inside it, and
@@ -1390,7 +1601,14 @@ function usePart<
       children?: JSX.Element;
     }) => JSX.Element,
     {
-      children: renderSlot(owner, slot as string, slotPropsFn, props, tag),
+      children: renderSlot(
+        owner,
+        slot as string,
+        slotPropsFn,
+        props,
+        tag,
+        given
+      ),
       value: { around, handle: owner },
     }
   );
@@ -1754,6 +1972,7 @@ export {
   childOf,
   createParts,
   type GenericPartComponent,
+  PartAttributesProvider,
   type PartComponent,
   type PartProps,
   type Parts,
@@ -1765,6 +1984,7 @@ export {
   renderAs,
   renderStatic,
   sameRecord,
+  sharesProps,
   toIlhaProps,
   useAround,
   useHandle,

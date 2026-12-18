@@ -30,6 +30,7 @@ import type { JSX } from "ilha/jsx-runtime";
 import {
   useControllerEntry,
   useControllerTarget,
+  withTarget,
 } from "./controller-target.ts";
 import {
   childOf,
@@ -132,41 +133,40 @@ function AlertDialogTrigger(
   });
 
   const shortcut = () => props.shortcut;
-  const current = dialog();
-
-  // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
-  const triggerElement = current
-    ? (() => {
-        const id = idBox();
-
-        const trigger = () => ({
-          disabled: props.disabled,
-          focusableWhenDisabled: props.focusableWhenDisabled,
-          id,
-          payload: props.payload,
-          shortcut: props.shortcut,
-        });
-
-        return usePart(current, "trigger", trigger, rest, "button");
-      })()
-    : renderStatic(
-        "button",
-        () => ({
-          attrs: {},
-          state: { disabled: !!props.disabled, open: false },
-        }),
-        {
-          ...rest,
-          "aria-disabled":
-            (props.disabled && props.focusableWhenDisabled) || undefined,
-          disabled: props.disabled && !props.focusableWhenDisabled,
-          type: "button",
-        }
-      );
 
   return (
     <TriggerContext.Provider value={{ dialog, shortcut }}>
-      {triggerElement}
+      {withTarget(
+        dialog,
+        (current) => {
+          const id = idBox();
+          const trigger = () => ({
+            disabled: props.disabled,
+            focusableWhenDisabled: props.focusableWhenDisabled,
+            id,
+            payload: props.payload,
+            shortcut: props.shortcut,
+          });
+
+          return usePart(current, "trigger", trigger, rest, "button");
+        },
+        // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
+        () =>
+          renderStatic(
+            "button",
+            () => ({
+              attrs: {},
+              state: { disabled: !!props.disabled, open: false },
+            }),
+            {
+              ...rest,
+              "aria-disabled":
+                (props.disabled && props.focusableWhenDisabled) || undefined,
+              disabled: props.disabled && !props.focusableWhenDisabled,
+              type: "button",
+            }
+          )
+      )}
     </TriggerContext.Provider>
   );
 }

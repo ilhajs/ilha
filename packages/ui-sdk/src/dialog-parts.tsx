@@ -18,6 +18,8 @@ import type {
   DialogShortcutState,
   DialogTriggerProps,
   DialogTriggerState,
+  DialogViewportProps,
+  DialogViewportState,
 } from "@ui-sdk/core/dialog";
 import { atom, context, createContext } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
@@ -25,6 +27,7 @@ import type { JSX } from "ilha/jsx-runtime";
 import {
   useControllerEntry,
   useControllerTarget,
+  withTarget,
 } from "./controller-target.ts";
 import {
   childOf,
@@ -32,6 +35,7 @@ import {
   omit,
   providePrimitive,
   renderStatic,
+  useNearest,
   usePart,
   usePrimitive,
 } from "./primitive.ts";
@@ -76,6 +80,8 @@ function createDialogParts(primitive: typeof dialogPrimitive, name: string) {
 
   // The dialog, for the parts that may find it through a controller.
   const Context = createContext<DialogContextValue | null>(null);
+  // The dialog of the viewport the app placed, whose content renders inside as it is.
+  const ViewportContext = createContext<DialogContextValue | null>(null);
 
   function useDialog() {
     const dialog = context(Context)();
@@ -125,41 +131,40 @@ function createDialogParts(primitive: typeof dialogPrimitive, name: string) {
     });
 
     const shortcut = () => props.shortcut;
-    const current = dialog();
-
-    // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
-    const triggerElement = current
-      ? (() => {
-          const id = idBox();
-
-          const trigger = () => ({
-            id,
-            disabled: props.disabled,
-            focusableWhenDisabled: props.focusableWhenDisabled,
-            payload: props.payload,
-            shortcut: props.shortcut,
-          });
-
-          return usePart(current, "trigger", trigger, rest, "button");
-        })()
-      : renderStatic(
-          "button",
-          () => ({
-            attrs: {},
-            state: { open: false, disabled: !!props.disabled },
-          }),
-          {
-            ...rest,
-            type: "button",
-            disabled: props.disabled && !props.focusableWhenDisabled,
-            "aria-disabled":
-              (props.disabled && props.focusableWhenDisabled) || undefined,
-          }
-        );
 
     return (
       <TriggerContext.Provider value={{ dialog, shortcut }}>
-        {triggerElement}
+        {withTarget(
+          dialog,
+          (current) => {
+            const id = idBox();
+            const trigger = () => ({
+              id,
+              disabled: props.disabled,
+              focusableWhenDisabled: props.focusableWhenDisabled,
+              payload: props.payload,
+              shortcut: props.shortcut,
+            });
+
+            return usePart(current, "trigger", trigger, rest, "button");
+          },
+          // Until the dialog it names mounts, a trigger outside the dialog is a plain button.
+          () =>
+            renderStatic(
+              "button",
+              () => ({
+                attrs: {},
+                state: { open: false, disabled: !!props.disabled },
+              }),
+              {
+                ...rest,
+                type: "button",
+                disabled: props.disabled && !props.focusableWhenDisabled,
+                "aria-disabled":
+                  (props.disabled && props.focusableWhenDisabled) || undefined,
+              }
+            )
+        )}
       </TriggerContext.Provider>
     );
   }
@@ -178,14 +183,39 @@ function createDialogParts(primitive: typeof dialogPrimitive, name: string) {
     return open ? element : null;
   }
 
+  /**
+   * A full-screen element around the content, which goes into the top layer in
+   * its stead. It's optional: give it `overflow-y: auto` to scroll a dialog
+   * taller than the screen with its backdrop. A press on it is an outside press.
+   * @experimental
+   */
+  function Viewport(
+    props: PartProps<"div", DialogViewportState> & DialogViewportProps
+  ) {
+    const dialog = useDialog();
+    const viewport = () => ({ placed: true, keepMounted: props.keepMounted });
+    const rest = omit(props, "keepMounted");
+    const open = dialog.present("viewport", viewport);
+    const element = usePart(dialog, "viewport", viewport, rest, "div");
+
+    return (
+      <ViewportContext.Provider value={dialog}>
+        {open ? element : null}
+      </ViewportContext.Provider>
+    );
+  }
+
   function Content<Payload = unknown>(props: ContentPartProps<Payload>) {
     const dialog = useDialog();
+    const placed = context(ViewportContext)() === dialog;
 
     const content = () => ({
       initialFocus: props.initialFocus,
       finalFocus: props.finalFocus,
       keepMounted: props.keepMounted,
       inline: props.inline,
+      // Core warns that it does nothing in a viewport.
+      container: placed ? props.container : undefined,
     });
 
     const rest = omit(
@@ -203,9 +233,23 @@ function createDialogParts(primitive: typeof dialogPrimitive, name: string) {
     return open ? element : null;
   }
 
-  function Shortcut(props: ShortcutPartProps) {
+  return {
+    Root,
+    Trigger,
+    Backdrop,
+    Viewport,
+    Content,
+    Title: parts.Title,
+    Description: parts.Description,
+    Close: parts.Close,
+    Shortcut: createDialogShortcut(primitive, name),
+  };
+}
+
+function createDialogShortcut(primitive: typeof dialogPrimitive, name: string) {
+  return function Shortcut(props: ShortcutPartProps) {
     const trigger = context(TriggerContext)();
-    const dialogCtx = context(Context)();
+    const dialogCtx = useNearest(primitive);
 
     if (!dialogCtx && !trigger) {
       throw new Error(`${name} parts must be used inside <${name}>.`);
@@ -233,18 +277,7 @@ function createDialogParts(primitive: typeof dialogPrimitive, name: string) {
     };
 
     return usePart(dialog, "shortcut", shortcut, rest, "span");
-  }
-
-  return {
-    Root,
-    Trigger,
-    Backdrop,
-    Content,
-    Title: parts.Title,
-    Description: parts.Description,
-    Close: parts.Close,
-    Shortcut,
   };
 }
 
-export { createDialogParts, type TriggerPartProps };
+export { createDialogParts, createDialogShortcut, type TriggerPartProps };

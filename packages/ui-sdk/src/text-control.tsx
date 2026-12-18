@@ -12,11 +12,21 @@ import { h, untrack } from "ilha";
 import type { useFieldControl } from "./field-context.ts";
 import type { PartProps } from "./primitive.ts";
 
-// Element props that mean something else on a text part.
+// Element props that mean something else on a text part. The native `select`
+// event isn't in Ilha's JSX event props yet, so it's named here.
+type SelectionEvent<Target extends HTMLInputElement | HTMLTextAreaElement> =
+  Omit<Event, "currentTarget"> & { readonly currentTarget: Target };
+
 type Native<Tag extends "input" | "textarea", State> = Omit<
   PartProps<Tag, State>,
-  "value" | "defaultValue" | "onSelect"
->;
+  "value" | "defaultValue"
+> & {
+  onSelect?: (
+    event: SelectionEvent<
+      Tag extends "input" ? HTMLInputElement : HTMLTextAreaElement
+    >
+  ) => void;
+};
 
 interface TextProps {
   disabled?: unknown;

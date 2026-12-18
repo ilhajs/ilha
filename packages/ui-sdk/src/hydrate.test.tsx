@@ -16,7 +16,14 @@ import {
   SegmentedControlItem,
 } from "./segmented-control.tsx";
 import { Switch, SwitchThumb } from "./switch.tsx";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "./tabs.tsx";
+import {
+  Tabs,
+  TabsIndicator,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+  TabsTabIcon,
+} from "./tabs.tsx";
 
 type ThemeMode = "system" | "light" | "dark";
 
@@ -144,8 +151,12 @@ describe("SSR -> hydrate", () => {
         () => (
           <Tabs defaultValue="one">
             <TabsList aria-label="Sections">
-              <TabsTab value="one">One</TabsTab>
+              <TabsTab value="one">
+                <TabsTabIcon mirror>→</TabsTabIcon>
+                One
+              </TabsTab>
               <TabsTab value="two">Two</TabsTab>
+              <TabsIndicator followHover />
             </TabsList>
             <TabsPanel value="one">Panel one</TabsPanel>
             <TabsPanel value="two">Panel two</TabsPanel>
@@ -159,6 +170,12 @@ describe("SSR -> hydrate", () => {
       expect(warnings).not.toContain("ILHA006");
 
       const tabs = ui.queryAll<HTMLElement>('[role="tab"]');
+      expect(
+        tabs[0]?.querySelector("[data-mirror]")?.getAttribute("aria-hidden")
+      ).toBe("true");
+      expect(
+        ui.query<HTMLElement>('[role="presentation"]')?.dataset.orientation
+      ).toBe("horizontal");
       expect(tabs[0]?.getAttribute("aria-selected")).toBe("true");
       expect(ui.text()).toContain("Panel one");
 

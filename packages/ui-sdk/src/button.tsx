@@ -29,6 +29,10 @@ interface ButtonClickHandlers {
   ): unknown;
 }
 
+/**
+ * The props of `Button`.
+ * @stable
+ */
 type ButtonProps = Omit<PartProps<"button", ButtonState>, "type" | "onClick"> &
   ButtonOptions & {
     /**
@@ -73,7 +77,7 @@ function Button(props: ButtonProps) {
   return usePart(button, "root", undefined, rest, "button");
 }
 
-export { Button };
+export { Button, type ButtonProps };
 
 export type {
   ButtonActionDetails,

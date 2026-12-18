@@ -14,6 +14,7 @@ import type {
 import { joinField, useFieldControl } from "./field-context.ts";
 import { createParts, omit, usePart, usePrimitive } from "./primitive.ts";
 import type { PartProps } from "./primitive.ts";
+import { useToolbarScope } from "./toolbar-context.ts";
 
 const parts = createParts(segmentedControlPrimitive, { indicator: "span" });
 
@@ -27,6 +28,7 @@ function SegmentedControl<T extends string = string>(
     Omit<PartProps<"div", SegmentedControlState>, "onChange" | "onSelect">
 ) {
   const field = useFieldControl();
+  const toolbar = useToolbarScope();
   // Typed loosely: the union `T` infers is too large for `omit`.
   const loose = props as SegmentedControlOptions<any>;
 
@@ -42,6 +44,7 @@ function SegmentedControl<T extends string = string>(
     loop: props.loop,
     orientation: props.orientation,
     controller: loose.controller,
+    toolbar: toolbar?.(),
   }));
 
   const rest = omit(

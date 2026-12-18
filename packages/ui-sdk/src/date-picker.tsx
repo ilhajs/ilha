@@ -34,7 +34,15 @@ import {
   CalendarNext,
   CalendarPrevious,
 } from "./calendar.tsx";
-import { joinField, useFieldControl } from "./field-context.ts";
+import { FieldContext, joinField, useFieldControl } from "./field-context.ts";
+import {
+  noContainer,
+  renderPopup,
+  resolvePopupContainer,
+  rootContainer,
+  sheetViewport,
+} from "./popup.ts";
+import type { PopupContainer } from "./popup.ts";
 import {
   childOf,
   createParts,
@@ -60,6 +68,10 @@ type DatePickerContextValue = PrimitiveHandle<typeof datePickerPrimitive> & {
 // the same parts. The context is created locally (not exported: `calendar`
 // owns the shared one) so the two modules never disagree.
 const DatePickerContext = createContext<DatePickerContextValue | null>(null);
+// Where the popup renders. Set on <DatePicker> or <DatePickerContent>.
+const ContainerContext = createContext<{ container: () => PopupContainer }>({
+  container: noContainer,
+});
 
 function useDatePicker(part: string) {
   const picker = context(DatePickerContext)();
@@ -112,7 +124,8 @@ function DatePicker(
     >
 ) {
   const field = useFieldControl();
-
+  const outer = context(ContainerContext)();
+  const container = rootContainer(props, outer?.container ?? noContainer);
   const picker = usePrimitive(datePickerPrimitive, () => ({
     mode: props.mode,
     value: props.value,
@@ -261,13 +274,15 @@ function DatePicker(
     <DatePickerContext.Provider value={datePickerContext}>
       {/* Every Calendar part works inside the content: the date picker's primitive has the same parts. */}
       <CalendarContext.Provider value={picker as unknown as CalendarHandle}>
-        {usePart(
-          picker,
-          "root",
-          undefined,
-          { ...rest, children: content },
-          "div"
-        )}
+        <ContainerContext.Provider value={container}>
+          {usePart(
+            picker,
+            "root",
+            undefined,
+            { ...rest, children: content },
+            "div"
+          )}
+        </ContainerContext.Provider>
       </CalendarContext.Provider>
     </DatePickerContext.Provider>
   );
@@ -338,7 +353,8 @@ function DatePickerContent(
   props: PartProps<"div", DatePickerContentState> & DatePickerContentProps
 ) {
   const picker = useDatePicker("DatePickerContent");
-
+  const outer = context(ContainerContext)();
+  const target = resolvePopupContainer(props, outer?.container ?? noContainer);
   const content = () => ({
     side: props.side,
     align: props.align,
@@ -391,7 +407,15 @@ function DatePickerContent(
   const open = picker.present("content", content);
   const element = usePart(picker, "content", content, body, "div");
 
-  return open ? element : null;
+  // Present, it renders into its container, in the viewport while it presents
+  // as a sheet. A field around the date picker doesn't reach into it.
+  return (
+    <FieldContext.Provider value={null}>
+      {open
+        ? renderPopup(() => sheetViewport(picker, () => element), target)
+        : null}
+    </FieldContext.Provider>
+  );
 }
 
 /**

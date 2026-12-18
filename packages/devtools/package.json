@@ -1,6 +1,6 @@
 {
   "name": "@ilha/devtools",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Inspect live Ilha islands from the browser, a panel, or a coding agent",
   "keywords": [
     "agents",
@@ -56,9 +56,9 @@
     "devframe": "^1.5.0"
   },
   "devDependencies": {
-    "@ilha/model": "^0.2.2",
+    "@ilha/model": "^0.2.3",
     "effect": "^4.2.1",
-    "ilha": "^0.17.3"
+    "ilha": "^0.17.4"
   },
   "peerDependencies": {
     "@ilha/model": ">=0.1.1",

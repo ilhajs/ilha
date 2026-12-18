@@ -1,6 +1,6 @@
 # @ilha/ui-sdk
 
-[Ilha](https://github.com/ilhajs/ilha) bindings for [vercel-labs/ui](https://github.com/vercel-labs/ui) headless behaviors: the `@ui-sdk/solid` package (`v0.1.0-beta.24`) ported to Ilha atoms over the framework-free `@ui-sdk/core` (`v0.1.0-beta.24`).
+[Ilha](https://github.com/ilhajs/ilha) bindings for [vercel-labs/ui](https://github.com/vercel-labs/ui) headless behaviors: the `@ui-sdk/solid` package (`v0.1.0-beta.25`) ported to Ilha atoms over the framework-free `@ui-sdk/core` (`v0.1.0-beta.25`).
 
 - **Headless and unstyled** — zero CSS shipped, no tailwind/cva/clsx. State drives `class` / `style` / `children` functions; `data-*` / `aria-*` come from `@ui-sdk/core`, so a11y and keyboard behavior match the Solid package.
 - **Same public shape** — `usePrimitive`, `usePart`, `createParts`, `PartProps`, `PrimitiveHandle`, per-component controllers, and `*Options` / `*State` / `*Api` types are all re-exported from `@ui-sdk/core` across 80+ tree-shakeable subpath exports.
@@ -9,7 +9,7 @@
 ## Install
 
 ```sh
-bun add @ilha/ui-sdk @ui-sdk/core@0.1.0-beta.24 ilha effect
+bun add @ilha/ui-sdk @ui-sdk/core@0.1.0-beta.25 ilha effect
 ```
 
 Import from the root barrel or any component subpath:

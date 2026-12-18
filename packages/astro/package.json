@@ -1,6 +1,6 @@
 {
   "name": "@ilha/astro",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "Astro integration for Ilha islands",
   "keywords": [
     "astro-component",
@@ -55,7 +55,7 @@
   },
   "devDependencies": {
     "astro": "^7.5.2",
-    "ilha": "0.17.3"
+    "ilha": "0.17.4"
   },
   "peerDependencies": {
     "astro": "^7.3.5",

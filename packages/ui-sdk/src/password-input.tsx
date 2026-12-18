@@ -17,6 +17,7 @@ import {
 import { createParts, omit, usePart, usePrimitive } from "./primitive.ts";
 import type { PartProps } from "./primitive.ts";
 import { keepControlled } from "./text-control.tsx";
+import type { Native } from "./text-control.tsx";
 
 // The field the control joins and the value it shows.
 interface PasswordInputContextValue {
@@ -142,9 +143,7 @@ function valued(value: string | undefined, defaultValue: string | undefined) {
  */
 function PasswordInputControl(
   props: Omit<
-    PartProps<"input", PasswordInputState>,
-    | "value"
-    | "defaultValue"
+    Native<"input", PasswordInputState>,
     | "children"
     | "type"
     | "name"
@@ -153,7 +152,6 @@ function PasswordInputControl(
     | "disabled"
     | "readonly"
     | "autocomplete"
-    | "onSelect"
   >
 ) {
   const passwordInput = usePasswordInput("PasswordInputControl");

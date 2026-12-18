@@ -198,7 +198,7 @@ function TokenInputEditor(
   // otherwise strip the tokens it paints on every re-render (unlike Solid,
   // which leaves undeclared children alone). Later value changes flow
   // through the core alone; this markup is only the first paint.
-  const html = renderStaticHtml(input.state.value, input.api.internal.describe);
+  const html = renderStaticHtml(input.state.value);
 
   const own = {
     ...omit(props, "placeholder"),

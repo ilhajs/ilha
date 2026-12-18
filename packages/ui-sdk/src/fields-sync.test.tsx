@@ -1,14 +1,19 @@
-// Fields slice sync tests: behavior ported from `@ui-sdk/solid` beta.3 to beta.24.
+// Fields slice sync tests: behavior ported from `@ui-sdk/solid` beta.3 to beta.25.
 import { describe, expect, test } from "bun:test";
 
 import { createColorPickerController } from "@ui-sdk/core/color-picker";
 import { createInputController } from "@ui-sdk/core/input";
-import { atom } from "ilha";
+import { atom, renderToString } from "ilha";
 import { render } from "ilha/test";
 
 import { Carousel, CarouselNext, CarouselPrevious } from "./carousel.tsx";
 import { Checkbox, CheckboxGroup } from "./checkbox.tsx";
 import { ColorPicker, ColorPickerInput } from "./color-picker.tsx";
+import {
+  DatePicker,
+  DatePickerContent,
+  DatePickerTrigger,
+} from "./date-picker.tsx";
 import {
   Field,
   FieldControl,
@@ -33,6 +38,7 @@ import {
   PasswordInput,
   PasswordInputControl,
 } from "./password-input.tsx";
+import { Rating } from "./rating.tsx";
 import {
   SegmentedControl,
   SegmentedControlIndicator,
@@ -629,5 +635,107 @@ describe("slider thumb alignment (22760792)", () => {
       ui.query<HTMLElement>('[data-slot="slider-thumb"]')?.getAttribute("style")
     ).toContain("inset-inline-start: 30%");
     ui.unmount();
+  });
+});
+
+const tagOf = (html: string, pattern: RegExp) => html.match(pattern)?.[0] ?? "";
+const idOf = (tag: string) => tag.match(/\sid="(?<id>[^"]+)"/u)?.groups?.id;
+
+describe("field aria-label precedence (beta.25)", () => {
+  test("a control's own aria-label replaces its field label in server HTML", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Email</FieldLabel>
+        <FieldControl aria-label="Email for a sign-in link" />
+      </Field>
+    ));
+    const input = tagOf(html, /<input[^>]*>/u);
+    expect(input).toContain('aria-label="Email for a sign-in link"');
+    expect(input).not.toContain("aria-labelledby");
+  });
+
+  test("an input's own aria-label replaces its field label in server HTML", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Email</FieldLabel>
+        <Input aria-label="Email for a sign-in link" />
+      </Field>
+    ));
+    const input = tagOf(html, /<input[^>]*>/u);
+    expect(input).toContain('aria-label="Email for a sign-in link"');
+    expect(input).not.toContain("aria-labelledby");
+  });
+
+  test("a read-only rating with its own aria-label yields to it", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Guest score</FieldLabel>
+        <Rating value={4} readOnly aria-label="Rated by guests" />
+      </Field>
+    ));
+    const rating = tagOf(html, /<[^>]*role="img"[^>]*>/u);
+    expect(rating).toContain('aria-label="Rated by guests"');
+    expect(rating).not.toContain("aria-labelledby");
+  });
+
+  test("a read-only rating without aria-label takes the field's label", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Guest score</FieldLabel>
+        <Rating value={4} readOnly />
+      </Field>
+    ));
+    const label = tagOf(html, /<label[^>]*data-slot="field-label"[^>]*>/u);
+    const rating = tagOf(html, /<[^>]*role="img"[^>]*>/u);
+    expect(rating).toContain(`aria-labelledby="${idOf(label)}"`);
+  });
+
+  test("a single slider thumb still takes its field's label over its own", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Volume</FieldLabel>
+        <Slider name="volume" defaultValue={30}>
+          <SliderControl>
+            <SliderTrack>
+              <SliderThumb aria-label="Volume slider" />
+            </SliderTrack>
+          </SliderControl>
+        </Slider>
+      </Field>
+    ));
+    const label = tagOf(html, /<label[^>]*data-slot="field-label"[^>]*>/u);
+    const input = tagOf(html, /<input(?=[^>]*type="range")[^>]*>/u);
+    expect(input).toContain('aria-label="Volume slider"');
+    expect(input).toContain(`aria-labelledby="${idOf(label)}"`);
+  });
+
+  test("a field around a date picker doesn't reach into its popup", async () => {
+    const html = await renderToString(() => (
+      <Field>
+        <FieldLabel>Due date</FieldLabel>
+        <DatePicker defaultMonth="2026-11">
+          <DatePickerTrigger>Open</DatePickerTrigger>
+          <DatePickerContent keepMounted>
+            <Input />
+          </DatePickerContent>
+        </DatePicker>
+      </Field>
+    ));
+    const input = tagOf(html, /<input[^>]*>/u);
+    expect(input).not.toBe("");
+    expect(input).not.toContain("aria-labelledby");
+  });
+
+  test("token input server HTML leaves out the hidden token label", async () => {
+    const html = await renderToString(() => (
+      <TokenInput
+        defaultValue={["Hi ", { type: "who", value: "ada", label: "Ada" }]}
+      >
+        <TokenInputEditor aria-label="Message" />
+      </TokenInput>
+    ));
+    expect(html).toContain("Hi ");
+    expect(html).toContain("Ada");
+    expect(html).not.toContain("token-input-token-label");
   });
 });

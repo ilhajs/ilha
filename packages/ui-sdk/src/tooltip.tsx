@@ -1,3 +1,4 @@
+import { tooltipArrow, tooltipShortcut } from "@ui-sdk/core/renderer";
 // Tooltip (port of `@ui-sdk/solid`'s `tooltip`).
 //
 // The content renders inline, in place, while its slot is present: Ilha has
@@ -6,6 +7,7 @@
 // overflow or stacking contexts clip it; that is the documented tradeoff.
 import { tooltip as tooltipPrimitive } from "@ui-sdk/core/tooltip";
 import type {
+  TooltipArrowState,
   TooltipContentProps,
   TooltipContentState,
   TooltipOptions,
@@ -20,10 +22,10 @@ import type { JSX } from "ilha/jsx-runtime";
 import {
   useControllerEntry,
   useControllerTarget,
+  withTarget,
 } from "./controller-target.ts";
 import {
   childOf,
-  createParts,
   omit,
   providePrimitive,
   renderStatic,
@@ -33,8 +35,6 @@ import {
 import type { PartProps, PrimitiveHandle } from "./primitive.ts";
 
 type TooltipContextValue = PrimitiveHandle<typeof tooltipPrimitive>;
-
-const parts = createParts(tooltipPrimitive, { arrow: "div" });
 
 // The tooltip, for the parts that may find it through a controller.
 const TooltipContext = createContext<TooltipContextValue | null>(null);
@@ -104,24 +104,27 @@ function TooltipTrigger(props: TriggerPartProps) {
     snapshot: false,
   });
 
-  const current = tooltip();
-
-  // Until the tooltip it names mounts, a trigger outside the tooltip is a plain button.
-  const triggerElement = current
-    ? (() => {
-        const id = idBox();
-        const trigger = () => ({ id, payload: props.payload });
-
-        return usePart(current, "trigger", trigger, rest, "button");
-      })()
-    : renderStatic("button", () => ({ attrs: {}, state: { open: false } }), {
-        ...rest,
-        type: "button",
-      });
-
   return (
     <TriggerContext.Provider value={{ tooltip }}>
-      {triggerElement}
+      {withTarget(
+        tooltip,
+        (current) => {
+          const id = idBox();
+          const trigger = () => ({ id, payload: props.payload });
+
+          return usePart(current, "trigger", trigger, rest, "button");
+        },
+        // Until the tooltip it names mounts, a trigger outside the tooltip is a plain button.
+        () =>
+          renderStatic(
+            "button",
+            () => ({ attrs: {}, state: { open: false } }),
+            {
+              ...rest,
+              type: "button",
+            }
+          )
+      )}
     </TriggerContext.Provider>
   );
 }
@@ -168,7 +171,11 @@ function TooltipContent<Payload = unknown>(
  * An arrow on the hint's edge that points at its trigger.
  * @stable
  */
-const TooltipArrow = parts.Arrow;
+function TooltipArrow(props: PartProps<"div", TooltipArrowState>) {
+  const tooltip = useTooltip();
+  tooltip.instance.use(tooltipArrow);
+  return usePart(tooltip, "arrow", undefined, props, "div");
+}
 
 /**
  * Shows a trigger's shortcut, like `⌘I`, inside the trigger. Hidden from screen readers, which hear `aria-keyshortcuts`.
@@ -197,7 +204,13 @@ function TooltipShortcut(
 
   const current = tooltip();
 
-  return current ? usePart(current, "shortcut", shortcut, rest, "span") : null;
+  if (!current) {
+    return null;
+  }
+
+  current.instance.use(tooltipShortcut);
+
+  return usePart(current, "shortcut", shortcut, rest, "span");
 }
 
 export { createTooltipController } from "@ui-sdk/core/tooltip";

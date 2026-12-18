@@ -16,7 +16,7 @@ import type {
 import { context, createContext } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
-import { joinField, useFieldControl } from "./field-context.ts";
+import { joinField, useFieldControl, withLabel } from "./field-context.ts";
 import { childOf, omit, usePart, usePrimitive } from "./primitive.ts";
 import type { PartProps, PrimitiveHandle } from "./primitive.ts";
 
@@ -68,6 +68,7 @@ function Rating(
     name: props.name ?? field?.name(),
     form: props.form,
     loop: props.loop,
+    previewOnHover: props.previewOnHover,
     getValueLabel: props.getValueLabel,
     controller: props.controller,
   }));
@@ -86,6 +87,7 @@ function Rating(
     "name",
     "form",
     "loop",
+    "previewOnHover",
     "getValueLabel",
     "controller"
   );
@@ -113,7 +115,11 @@ function Rating(
         handle,
         "root",
         undefined,
-        joinField(field, { ...rest, children: content }, "div"),
+        joinField(
+          field && withLabel(field, props),
+          { ...rest, children: content },
+          "div"
+        ),
         "div"
       )}
     </RatingContext.Provider>

@@ -1,16 +1,32 @@
 // Adapter-sync tests: behavior parity for the adapter slice with
-// `@ui-sdk/solid` beta.3 → beta.24 (primitive, controller-target, popup,
-// dialog-parts, popover, overlays, dialog, tooltip, hover-card, drawer).
+// `@ui-sdk/solid` beta.3 → beta.25 (primitive, controller-target, popup,
+// dialog-parts, popover, overlays, dialog, tooltip, hover-card, drawer, menu,
+// trigger-menu, navigation-menu).
 import { describe, expect, spyOn, test } from "bun:test";
 
-import { atom } from "ilha";
+import { atom, renderToString } from "ilha";
 import { render } from "ilha/test";
 
 import { Button } from "./button.tsx";
 import { Calendar, CalendarGrid, CalendarNext } from "./calendar.tsx";
 import { Command, CommandInput, CommandItem, CommandList } from "./command.tsx";
-import { Dialog, DialogContent, DialogTitle } from "./dialog.tsx";
+import {
+  createDialogController,
+  Dialog,
+  DialogContent,
+  DialogShortcut,
+  DialogTitle,
+  DialogTrigger,
+  DialogViewport,
+} from "./dialog.tsx";
 import { FileInput, FileInputTrigger } from "./file-input.tsx";
+import {
+  Menu,
+  MenuArrow,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+} from "./menu.tsx";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -21,8 +37,15 @@ import {
 } from "./navigation-menu.tsx";
 import { OTPInput } from "./otp-input.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover.tsx";
+import { noContainer, resolvePopupContainer, rootContainer } from "./popup.ts";
 import { Tabs, TabsList, TabsTab } from "./tabs.tsx";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./tooltip.tsx";
+import {
+  Tooltip,
+  TooltipArrow,
+  TooltipContent,
+  TooltipShortcut,
+  TooltipTrigger,
+} from "./tooltip.tsx";
 
 describe("inline content (fcb43829)", () => {
   test("dialog content renders in place with inline and leaks no attribute", async () => {
@@ -339,5 +362,173 @@ describe("morph preservation", () => {
     expect(content).toBeTruthy();
     expect(content ? viewport?.contains(content) : false).toBe(true);
     ui.unmount();
+  });
+});
+
+describe("dialog viewport (85f8589)", () => {
+  test("a placed viewport wraps the content and marks it", async () => {
+    const ui = render(() => (
+      <Dialog defaultOpen>
+        <DialogTrigger>Open</DialogTrigger>
+        <DialogViewport aria-label="Dialog viewport">
+          <DialogContent>
+            <DialogTitle>Terms</DialogTitle>
+          </DialogContent>
+        </DialogViewport>
+      </Dialog>
+    ));
+
+    await ui.settled();
+    const viewport = ui.query<HTMLElement>('[data-slot="dialog-viewport"]');
+    const content = ui.query<HTMLElement>('[data-slot="dialog-content"]');
+    expect(viewport).toBeTruthy();
+    expect(content).toBeTruthy();
+    expect(content ? viewport?.contains(content) : false).toBe(true);
+    expect(content?.dataset.viewport).toBeDefined();
+    expect(viewport?.dataset.open).toBe("");
+    expect(ui.text()).toContain("Terms");
+    ui.unmount();
+  });
+
+  test("a keepMounted viewport stays hidden while closed", async () => {
+    const ui = render(() => (
+      <Dialog>
+        <DialogViewport keepMounted aria-label="Kept viewport">
+          <DialogContent>
+            <DialogTitle>Terms</DialogTitle>
+          </DialogContent>
+        </DialogViewport>
+      </Dialog>
+    ));
+
+    await ui.settled();
+    const viewport = ui.query<HTMLElement>('[data-slot="dialog-viewport"]');
+    expect(viewport).toBeTruthy();
+    expect(viewport?.hasAttribute("hidden")).toBe(true);
+    expect(
+      viewport?.querySelector('[data-slot="dialog-content"]') !== null
+    ).toBe(true);
+    ui.unmount();
+  });
+
+  test("an open viewport renders with its content during SSR", async () => {
+    const html = await renderToString(() => (
+      <Dialog defaultOpen>
+        <DialogViewport aria-label="SSR viewport">
+          <DialogContent>
+            <DialogTitle>Terms</DialogTitle>
+          </DialogContent>
+        </DialogViewport>
+      </Dialog>
+    ));
+
+    expect(html).toContain('data-slot="dialog-viewport"');
+    expect(html).toContain('data-slot="dialog-content"');
+    expect(html).toContain("Terms");
+  });
+});
+
+describe("trigger props (1142a20)", () => {
+  test("a trigger inside its own dialog given that controller renders bound", async () => {
+    const shared = createDialogController();
+    const html = await renderToString(() => (
+      <Dialog controller={shared}>
+        <DialogTrigger controller={shared} shortcut="mod+k">
+          Edit <DialogShortcut />
+        </DialogTrigger>
+      </Dialog>
+    ));
+
+    expect(html).toContain('data-slot="dialog-trigger"');
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toContain("Ctrl+K");
+  });
+});
+
+describe("menu arrow (ec55c6a)", () => {
+  test("an open menu renders its arrow", async () => {
+    const ui = render(() => (
+      <Menu defaultOpen>
+        <MenuTrigger>Open</MenuTrigger>
+        <MenuContent>
+          <MenuItem value="edit">Edit</MenuItem>
+          <MenuArrow aria-label="Menu arrow" />
+        </MenuContent>
+      </Menu>
+    ));
+
+    await ui.settled();
+    const arrow = ui.query<HTMLElement>('[data-slot="menu-arrow"]');
+    expect(arrow).toBeTruthy();
+    expect(arrow?.getAttribute("aria-hidden")).toBe("true");
+    ui.unmount();
+  });
+
+  test("the arrow installs its lazy feature during SSR", async () => {
+    const html = await renderToString(() => (
+      <Menu defaultOpen>
+        <MenuTrigger>Open</MenuTrigger>
+        <MenuContent>
+          <MenuItem value="edit">Edit</MenuItem>
+          <MenuArrow aria-label="Menu arrow" />
+        </MenuContent>
+      </Menu>
+    ));
+
+    expect(html).toContain('data-slot="menu-arrow"');
+  });
+});
+
+describe("tooltip lazy parts (64223f1)", () => {
+  test("arrow and shortcut render with the tooltip's shortcut", async () => {
+    const ui = render(() => (
+      <Tooltip defaultOpen shortcut="mod+s">
+        <TooltipTrigger>Save</TooltipTrigger>
+        <TooltipContent>
+          Save changes
+          <TooltipArrow aria-label="Tooltip arrow" />
+          <TooltipShortcut />
+        </TooltipContent>
+      </Tooltip>
+    ));
+
+    await ui.settled();
+    const arrow = ui.query<HTMLElement>('[data-slot="tooltip-arrow"]');
+    expect(arrow).toBeTruthy();
+    expect(arrow?.getAttribute("aria-hidden")).toBe("true");
+    expect(ui.query('[data-slot="tooltip-shortcut"]')?.textContent).toContain(
+      "Ctrl+S"
+    );
+    ui.unmount();
+  });
+
+  test("both install their lazy features during SSR", async () => {
+    const html = await renderToString(() => (
+      <Tooltip defaultOpen shortcut="mod+s">
+        <TooltipTrigger>Save</TooltipTrigger>
+        <TooltipContent>
+          Save changes
+          <TooltipArrow aria-label="Tooltip arrow" />
+          <TooltipShortcut />
+        </TooltipContent>
+      </Tooltip>
+    ));
+
+    expect(html).toContain('data-slot="tooltip-arrow"');
+    expect(html).toContain("Ctrl+S");
+  });
+});
+
+describe("shared popup container helpers", () => {
+  test("root blocks an outer container and content falls back to its root", () => {
+    const outer = document.createElement("div");
+    const own = document.createElement("div");
+    const root = rootContainer({ container: own }, noContainer);
+    expect(root.container()).toBe(own);
+    expect(rootContainer({}, root.container).container()).toBe(undefined);
+    expect(resolvePopupContainer({}, root.container)()).toBe(own);
+    expect(resolvePopupContainer({ container: outer }, root.container)()).toBe(
+      outer
+    );
   });
 });

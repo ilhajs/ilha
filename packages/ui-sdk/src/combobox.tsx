@@ -5,9 +5,11 @@
 // overflow or stacking contexts clip it; that is the documented tradeoff.
 import { combobox as comboboxPrimitive } from "@ui-sdk/core/combobox";
 import type {
+  ComboboxArrowState,
   ComboboxChipProps,
   ComboboxChipState,
   ComboboxChipsOverflowState,
+  ComboboxClearProps,
   ComboboxClearState,
   ComboboxContentProps,
   ComboboxContentState,
@@ -17,27 +19,39 @@ import type {
   ComboboxInputState,
   ComboboxItemIconProps,
   ComboboxItemIconState,
+  ComboboxItemIndicatorProps,
+  ComboboxItemIndicatorState,
   ComboboxItemProps,
   ComboboxItemState,
   ComboboxItemTextState,
   ComboboxOptions,
   ComboboxSelectAllState,
+  ComboboxStatusState,
+  ComboboxTriggerState,
   ComboboxValueProps,
   ComboboxValueState,
   ListData,
 } from "@ui-sdk/core/combobox";
 import {
+  comboboxArrow,
   comboboxChips,
+  comboboxClear,
   comboboxCreate,
+  comboboxEmpty,
   comboboxItemIcons,
+  comboboxItemIndicator,
+  comboboxItemText,
   comboboxSelectAll,
+  comboboxStatus,
+  comboboxTrigger,
+  comboboxValue,
   selectAllKey,
 } from "@ui-sdk/core/renderer";
 import { atom, context, createContext, watch } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
 import { useControllerEntry } from "./controller-target.ts";
-import { joinField, useFieldControl } from "./field-context.ts";
+import { FieldContext, joinField, useFieldControl } from "./field-context.ts";
 import { ListItems, markSegments, textToMark } from "./list-text.tsx";
 import type { ListParts } from "./list-text.tsx";
 import {
@@ -45,25 +59,21 @@ import {
   createParts,
   omit,
   providePrimitive,
+  sharesProps,
   useAround,
   usePart,
   usePrimitive,
 } from "./primitive.ts";
 import type { PartProps, PrimitiveHandle } from "./primitive.ts";
 
+sharesProps(comboboxPrimitive, "item");
+
 const parts = createParts(comboboxPrimitive, {
-  arrow: "div",
-  clear: "button",
-  empty: "div",
   group: "div",
   "group-label": "div",
-  "item-indicator": "span",
   item: "div",
-  label: "label",
   list: "div",
   separator: "div",
-  status: "div",
-  trigger: "button",
 });
 
 const ComboboxContext = createContext<PrimitiveHandle<
@@ -108,18 +118,22 @@ type ComboboxProps<
 
 let nextComboboxId = 0;
 
-// One-shot renderer plugin install: `instance.use` adds behavior once, but a
-// component body re-runs on every tick, so guard it per handle.
-function usePlugin(
-  handle: { instance: { use: (plugin: any) => void } },
-  plugin: any
-) {
-  const installed = atom.lazy(() => ({ value: false }), { snapshot: false });
+// Registers a part as the combobox's content once per mount, so re-renders
+// don't count it again and unmount drops only its share.
+function registerContent(register: ((present: boolean) => void) | undefined) {
+  const state = atom.lazy(() => ({ registered: false }), { snapshot: false })();
 
-  if (!installed().value) {
-    installed().value = true;
-    handle.instance.use(plugin);
+  if (register && !state.registered) {
+    state.registered = true;
+    register(true);
   }
+
+  watch.once(() => () => {
+    if (register && state.registered) {
+      state.registered = false;
+      register(false);
+    }
+  });
 }
 
 /**
@@ -143,18 +157,24 @@ function Combobox<T = string, Multiple extends boolean | undefined = false>(
   }));
 
   useControllerEntry(() => props.controller, combobox);
-  // Written by a ComboboxContent among the children, while the children
-  // render. A plain flag carries it to the render that follows them (server
-  // and first paint too), and the atom to later mounts and unmounts.
-  let present = false;
+  // Written by content parts among the children, while the children render.
+  // The count carries it to the sibling own content on the server and first
+  // paint too, and the atom to later mounts and unmounts.
+  const contentState = atom.lazy(() => ({ count: 0, present: false }), {
+    snapshot: false,
+  });
+  const content = contentState();
   const hasContent = atom(false, { snapshot: false });
 
   const setHasContent = (next: boolean) => {
-    if (present !== next) {
-      present = next;
+    content.count += next ? 1 : -1;
+    const shown = content.count > 0;
+
+    if (content.present !== shown) {
+      content.present = shown;
       queueMicrotask(() => {
         try {
-          hasContent.set(next);
+          hasContent.set(shown);
         } catch {
           // The combobox unmounted before the tick ran: the atom is gone with it.
         }
@@ -173,7 +193,7 @@ function Combobox<T = string, Multiple extends boolean | undefined = false>(
           <OwnContentContext.Provider value={{ register: setHasContent }}>
             {children as JSX.Element}
             <ComboboxOwnContent
-              has={() => !!items && !present && !hasContent()}
+              has={() => !!items && !content.present && !hasContent()}
             />
           </OwnContentContext.Provider>
           {formInputs(combobox, multiple)}
@@ -229,7 +249,9 @@ function formInputs(
  * A visible label for the input.
  * @stable
  */
-const ComboboxLabel = parts.Label;
+function ComboboxLabel(props: PartProps<"label">) {
+  return usePart(useCombobox(), "label", undefined, props, "label");
+}
 
 /**
  * The text input that filters the list and holds the chosen item's label.
@@ -251,7 +273,11 @@ function ComboboxInput(
  * A button that opens and closes the list, out of the tab order.
  * @stable
  */
-const ComboboxTrigger = parts.Trigger;
+function ComboboxTrigger(props: PartProps<"button", ComboboxTriggerState>) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxTrigger);
+  return usePart(combobox, "trigger", undefined, props, "button");
+}
 
 /**
  * The popup that holds the list, positioned against the input.
@@ -264,9 +290,7 @@ function ComboboxContent(
   const combobox = useCombobox();
   // Register while the children render, so a following own-content part
   // sees it on the server and the first paint too. Unregistered on unmount.
-  const register = context(OwnContentContext)()?.register;
-  register?.(true);
-  watch.once(() => () => register?.(false));
+  registerContent(context(OwnContentContext)()?.register);
 
   const content = () => ({
     align: props.align,
@@ -313,7 +337,12 @@ function ComboboxContent(
   const open = combobox.present("content", content);
   const element = usePart(combobox, "content", content, body, "div");
 
-  return open ? element : null;
+  // A field around the combobox doesn't reach into its popup.
+  return (
+    <FieldContext.Provider value={null}>
+      {open ? element : null}
+    </FieldContext.Provider>
+  );
 }
 
 /**
@@ -321,6 +350,7 @@ function ComboboxContent(
  * @stable
  */
 function ComboboxList(props: Record<string, any>) {
+  registerContent(context(OwnContentContext)()?.register);
   // From the part's state, so new items render the list again. Without items it's empty.
   const children = childOf(props);
 
@@ -352,6 +382,8 @@ const ComboboxItem = parts.Item as <T = string>(
  * @stable
  */
 function ComboboxItemText(props: PartProps<"span", ComboboxItemTextState>) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxItemText);
   const item = useAround(comboboxPrimitive, "item");
 
   if (!item) {
@@ -376,7 +408,7 @@ function ComboboxItemText(props: PartProps<"span", ComboboxItemTextState>) {
     },
   };
 
-  return usePart(useCombobox(), "item-text", part, rest, "span");
+  return usePart(combobox, "item-text", part, rest, "span");
 }
 
 /**
@@ -385,7 +417,7 @@ function ComboboxItemText(props: PartProps<"span", ComboboxItemTextState>) {
  */
 function ComboboxSelectAll(props: PartProps<"div", ComboboxSelectAllState>) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxSelectAll);
+  combobox.instance.use(comboboxSelectAll);
 
   // Read once, here: the group around it.
   const group = useAround(comboboxPrimitive, "group")?.().id as
@@ -405,7 +437,38 @@ function ComboboxSelectAll(props: PartProps<"div", ComboboxSelectAllState>) {
  * The check inside a selected item. Rendered while it's selected, or always with `keepMounted`.
  * @stable
  */
-const ComboboxItemIndicator = parts.ItemIndicator;
+function ComboboxItemIndicator(
+  props: PartProps<"span", ComboboxItemIndicatorState> &
+    ComboboxItemIndicatorProps
+) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxItemIndicator);
+  const item = useAround(comboboxPrimitive, "item");
+
+  if (!item) {
+    throw new Error(
+      "<ComboboxItemIndicator> must be used inside <ComboboxItem>."
+    );
+  }
+
+  const idBox = atom.lazy(() => `ilha-ui-sdk-${(nextComboboxId += 1)}`, {
+    snapshot: false,
+  });
+
+  const id = idBox();
+
+  return usePart(
+    combobox,
+    "item-indicator",
+    () => ({
+      id,
+      item: item().value as string | undefined,
+      keepMounted: props.keepMounted,
+    }),
+    omit(props, "keepMounted"),
+    "span"
+  );
+}
 
 /**
  * An icon inside an item. `ComboboxValueIcon` shows the selected item's next to the input. Screen
@@ -416,7 +479,7 @@ function ComboboxItemIcon(
   props: PartProps<"span", ComboboxItemIconState> & ComboboxItemIconProps
 ) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxItemIcons);
+  combobox.instance.use(comboboxItemIcons);
   const item = useAround(comboboxPrimitive, "item");
 
   // Made once: a new id each render would make a new item-icon part each
@@ -448,7 +511,7 @@ function ComboboxValueIcon(props: Omit<PartProps<"span">, "children">) {
     return null;
   }
 
-  usePlugin(combobox, comboboxItemIcons);
+  combobox.instance.use(comboboxItemIcons);
 
   // Its content is a copy of the selected item's icon, which the core writes.
   return usePart(combobox, "value-icon", undefined, props, "span");
@@ -481,7 +544,7 @@ function ComboboxCreate(
     ComboboxCreateProps
 ) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxCreate);
+  combobox.instance.use(comboboxCreate);
   const part = () => ({ minLength: props.minLength, onCreate: props.onCreate });
   const children = childOf(props);
 
@@ -501,7 +564,9 @@ function ComboboxCreate(
  * Shown while no item matches. Its message is announced when it appears.
  * @stable
  */
-function ComboboxEmpty(props: Record<string, any>) {
+function ComboboxEmpty(props: PartProps<"div", ComboboxEmptyState>) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxEmpty);
   const children = childOf(props);
 
   const rest = {
@@ -513,20 +578,36 @@ function ComboboxEmpty(props: Record<string, any>) {
     },
   };
 
-  return <parts.Empty {...rest} />;
+  return usePart(combobox, "empty", undefined, rest, "div");
 }
 
 /**
  * A polite live region for loading and result counts. Its content is yours, usually a function of its state.
  * @stable
  */
-const ComboboxStatus = parts.Status;
+function ComboboxStatus(props: PartProps<"div", ComboboxStatusState>) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxStatus);
+  return usePart(combobox, "status", undefined, props, "div");
+}
 
 /**
  * A button that empties the input and selects nothing. Shown while there's something to clear.
  * @stable
  */
-const ComboboxClear = parts.Clear;
+function ComboboxClear(
+  props: PartProps<"button", ComboboxClearState> & ComboboxClearProps
+) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxClear);
+  return usePart(
+    combobox,
+    "clear",
+    () => ({ keepMounted: props.keepMounted }),
+    omit(props, "keepMounted"),
+    "button"
+  );
+}
 
 /**
  * The selected value, as a function of its state, like one chip per value. Without children, the labels joined with commas, or "France, Chile and 2 more" with `maxLabels`. Renders no element of its own.
@@ -538,6 +619,7 @@ function ComboboxValue(
   }
 ) {
   const combobox = useCombobox();
+  combobox.instance.use(comboboxValue);
 
   const part = () => ({
     getMoreLabel: props.getMoreLabel,
@@ -563,7 +645,7 @@ function ComboboxChipsOverflow(
   props: PartProps<"span", ComboboxChipsOverflowState>
 ) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxChips);
+  combobox.instance.use(comboboxChips);
   const children = childOf(props);
 
   const rest = {
@@ -585,7 +667,7 @@ function ComboboxChipsOverflow(
  */
 function ComboboxChips(props: PartProps<"div">) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxChips);
+  combobox.instance.use(comboboxChips);
 
   return usePart(combobox, "chips", undefined, props, "div");
 }
@@ -599,7 +681,7 @@ function ComboboxChip<T = string>(
     ComboboxChipProps<T>
 ) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxChips);
+  combobox.instance.use(comboboxChips);
 
   // Keyed by the value's key, since a value may be an object.
   const part = () => ({
@@ -629,7 +711,7 @@ function ComboboxChip<T = string>(
  */
 function ComboboxChipRemove(props: PartProps<"button", ComboboxClearState>) {
   const combobox = useCombobox();
-  usePlugin(combobox, comboboxChips);
+  combobox.instance.use(comboboxChips);
   const chip = context(ChipContext)()?.chip;
 
   if (!chip) {
@@ -649,7 +731,11 @@ function ComboboxChipRemove(props: PartProps<"button", ComboboxClearState>) {
  * An arrow on the popup's edge that points at the input.
  * @stable
  */
-const ComboboxArrow = parts.Arrow;
+function ComboboxArrow(props: PartProps<"div", ComboboxArrowState>) {
+  const combobox = useCombobox();
+  combobox.instance.use(comboboxArrow);
+  return usePart(combobox, "arrow", undefined, props, "div");
+}
 
 /**
  * Renders data items. Used by data comboboxes, and available for custom layouts.
