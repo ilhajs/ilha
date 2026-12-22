@@ -1,4 +1,5 @@
 import { adoptEvents } from "./events.ts";
+import { holeFiberByHost } from "./paint-core.ts";
 import type { FormControlKey } from "./paint-core.ts";
 import { KEY_ATTR, SLOT_ATTR } from "./shared.ts";
 
@@ -494,16 +495,46 @@ const replaceRendered = (fromNode: ChildNode, toNode: Node): void => {
   }
 };
 
-/**
- * While hydrating, server slot hosts are replaced by the freshly painted ones:
- * the new hole fibers are rooted in those, so their content must be installed.
- */
 let hydrating = false;
+
+/**
+ * Keep the server's slot host in place of the fresh one: root the hole in it,
+ * so the child renders into the server's nodes instead of replacing them.
+ * Returns false when the two do not belong together, or when a stream already
+ * painted into the fresh host: its refs and subscriptions point there.
+ */
+const adoptSlotHost = (from: Element, to: Element): boolean => {
+  const hole = holeFiberByHost.get(to);
+
+  if (
+    !hole ||
+    hole.closed ||
+    hole.gen !== undefined ||
+    from.localName !== to.localName ||
+    from.getAttribute(SLOT_ATTR) !== to.getAttribute(SLOT_ATTR)
+  ) {
+    return false;
+  }
+
+  hole.root = from;
+  hole.hydrate = true;
+  adoptedBy.set(to, from);
+
+  return true;
+};
 
 const morphElementPair = (from: Element, to: Element): void => {
   const toSlot = to.getAttribute(SLOT_ATTR);
 
-  if (from.localName !== to.localName || (toSlot !== null && hydrating)) {
+  if (toSlot !== null && hydrating) {
+    if (!adoptSlotHost(from, to)) {
+      replaceRendered(from, to);
+    }
+
+    return;
+  }
+
+  if (from.localName !== to.localName) {
     replaceRendered(from, to);
 
     return;
@@ -798,7 +829,7 @@ export const morphInner = (from: Element, to: Element): void => {
   restoreFocus(focus);
 };
 
-/** Morph the first client render into server markup, replacing slot hosts. */
+/** Morph the first client render into server markup, keeping its slot hosts. */
 export const hydrateInner = (from: Element, to: Element): void => {
   hydrating = true;
 
