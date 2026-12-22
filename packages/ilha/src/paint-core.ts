@@ -606,6 +606,7 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
           throw error;
         }
       } else if (
+        !hydrate &&
         Array.isArray(view) &&
         view.length > 0 &&
         view.every((v) => isVNode(v) && isFunction(v.type) && hasKey(v))

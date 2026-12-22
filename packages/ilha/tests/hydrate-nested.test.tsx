@@ -241,24 +241,15 @@ const StreamPage = () => (
   </div>
 );
 
-test("a stream child keeps its server nodes across emissions", async () => {
+test("a stream child shows one copy and follows later emissions", async () => {
   const { host, wrapper } = serverHost(await renderToString(StreamPage));
-  const para = host.querySelector("#feed");
-
-  if (!para) {
-    throw new Error("server nodes missing");
-  }
-
   mount(host, StreamPage, { hydrate: true });
-  expect(host.querySelector("#feed")).toBe(para);
   expect(host.textContent).toContain("first");
-
   await settle();
-  expect(host.querySelector("#feed")).toBe(para);
 
   streamSource?.set("second");
   await settle();
-  expect(host.querySelector("#feed")).toBe(para);
+  expect(host.querySelectorAll("#feed")).toHaveLength(1);
   expect(host.querySelector("#feed")?.textContent).toBe("second");
   wrapper.remove();
 });
@@ -267,15 +258,53 @@ const Feed = (value: string) => () => (
   <div>{Stream.make(<p id="feed">{value}</p>)}</div>
 );
 
-test("a stream that emits before adoption wins over the server's value", async () => {
+test("a stream that paints before adoption wins over the server's value", async () => {
   const { host, wrapper } = serverHost(await renderToString(Feed("server")));
-  const para = host.querySelector("#feed");
   mount(host, Feed("client"), { hydrate: true });
   await settle();
 
   expect(host.querySelectorAll("#feed")).toHaveLength(1);
-  expect(host.querySelector("#feed")).toBe(para);
-  expect(para?.textContent).toBe("client");
+  expect(host.querySelector("#feed")?.textContent).toBe("client");
+  wrapper.remove();
+});
+
+const Emptied = (view: string | null) => () => (
+  <div>{Stream.make(view === null ? [] : [<p>{view}</p>])}</div>
+);
+
+test("a stream that paints nothing removes the server's content", async () => {
+  const { host, wrapper } = serverHost(await renderToString(Emptied("server")));
+  mount(host, Emptied(null), { hydrate: true });
+  await settle();
+  expect(host.querySelector("p")).toBeNull();
+  wrapper.remove();
+});
+
+const BareRow = ({ name }: { name?: unknown }) => <li>{String(name)}</li>;
+let bareReorder: ((names: string[]) => void) | undefined;
+
+const BareRows = () => {
+  const items = atom(["a", "b", "c"]);
+  bareReorder = (names: string[]) => items.set(names);
+
+  return items().map((name) => <BareRow key={name} name={name} />);
+};
+
+const BareList = () => (
+  <ul>
+    <BareRows />
+  </ul>
+);
+
+test("a component that returns only keyed rows keeps the server's rows", async () => {
+  const { host, wrapper } = serverHost(await renderToString(BareList));
+  const [a, b, c] = host.querySelectorAll("li");
+  mount(host, BareList, { hydrate: true });
+  await settle();
+  expect([...host.querySelectorAll("li")]).toEqual([a, b, c]);
+  bareReorder?.(["c", "a"]);
+  await settle();
+  expect([...host.querySelectorAll("li")]).toEqual([c, a]);
   wrapper.remove();
 });
 

@@ -500,7 +500,8 @@ let hydrating = false;
 /**
  * Keep the server's slot host in place of the fresh one: root the hole in it,
  * so the child renders into the server's nodes instead of replacing them.
- * Returns false when the two do not belong together.
+ * Returns false when the two do not belong together, or when a stream already
+ * painted into the fresh host: its refs and subscriptions point there.
  */
 const adoptSlotHost = (from: Element, to: Element): boolean => {
   const hole = holeFiberByHost.get(to);
@@ -508,6 +509,7 @@ const adoptSlotHost = (from: Element, to: Element): boolean => {
   if (
     !hole ||
     hole.closed ||
+    hole.gen !== undefined ||
     from.localName !== to.localName ||
     from.getAttribute(SLOT_ATTR) !== to.getAttribute(SLOT_ATTR)
   ) {
@@ -515,16 +517,8 @@ const adoptSlotHost = (from: Element, to: Element): boolean => {
   }
 
   hole.root = from;
+  hole.hydrate = true;
   adoptedBy.set(to, from);
-
-  if (to.hasChildNodes()) {
-    // A stream already painted its first value into the fresh host.
-    hole.mounted = undefined;
-    hole.wasHydrated = true;
-    tree.morphChildren(from, to);
-  } else {
-    hole.hydrate = true;
-  }
 
   return true;
 };
