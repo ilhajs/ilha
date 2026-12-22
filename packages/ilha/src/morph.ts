@@ -1,4 +1,5 @@
 import { adoptEvents } from "./events.ts";
+import { holeFiberByHost } from "./paint-core.ts";
 import type { FormControlKey } from "./paint-core.ts";
 import { KEY_ATTR, SLOT_ATTR } from "./shared.ts";
 
@@ -495,15 +496,46 @@ const replaceRendered = (fromNode: ChildNode, toNode: Node): void => {
 };
 
 /**
- * While hydrating, server slot hosts are replaced by the freshly painted ones:
- * the new hole fibers are rooted in those, so their content must be installed.
+ * While hydrating, a fresh slot host that matches its server host keeps the
+ * server host: the hole fiber re-roots onto it, and the child's first paint
+ * morphs into the server content. Mismatched hosts replace, as before.
  */
 let hydrating = false;
 
 const morphElementPair = (from: Element, to: Element): void => {
   const toSlot = to.getAttribute(SLOT_ATTR);
 
-  if (from.localName !== to.localName || (toSlot !== null && hydrating)) {
+  if (toSlot !== null && hydrating) {
+    // A fresh slot host meets its server host. When the tags and slot ids
+    // match, keep the server host: re-root the hole fiber onto it and mark
+    // it for hydration, so the child's first paint morphs into the server
+    // content instead of mounting from scratch. Animations, focus, media,
+    // and form state survive. Anything else replaces, as before.
+    if (
+      from.localName === to.localName &&
+      from.getAttribute(SLOT_ATTR) === toSlot
+    ) {
+      const hole = holeFiberByHost.get(to);
+
+      if (hole !== undefined && !hole.closed && hole.root === to) {
+        hole.root = from;
+        hole.hydrate = true;
+        // A stream can paint into the fresh host before the morph reaches
+        // it; that record belongs to the discarded host.
+        hole.mounted = undefined;
+        adoptedBy.set(to, from);
+        adoptEvents(from, to);
+
+        return;
+      }
+    }
+
+    replaceRendered(from, to);
+
+    return;
+  }
+
+  if (from.localName !== to.localName) {
     replaceRendered(from, to);
 
     return;
@@ -798,7 +830,7 @@ export const morphInner = (from: Element, to: Element): void => {
   restoreFocus(focus);
 };
 
-/** Morph the first client render into server markup, replacing slot hosts. */
+/** Morph the first client render into server markup, adopting matching slot hosts. */
 export const hydrateInner = (from: Element, to: Element): void => {
   hydrating = true;
 

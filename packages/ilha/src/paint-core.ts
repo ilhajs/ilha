@@ -182,6 +182,14 @@ const isSkippedPropKey = (k: string): boolean =>
   /^on[A-Z]/u.test(k);
 
 /**
+ * Fresh hole host → the hole fiber `openHole` rooted in it. Only painters
+ * that morph (the DOM painter) record entries, so SSR and custom hosts never
+ * pay for it. The hydration morph reads it to re-root hole fibers onto their
+ * server hosts instead of replacing them.
+ */
+export const holeFiberByHost = new WeakMap<object, FiberLocal>();
+
+/**
  * The painter shared by DOM mount, SSR and custom hosts: props,
  * materialization, holes, and keyed reconciliation.
  */
@@ -319,6 +327,10 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
     const hole = makeFiber(parent.runtime, asRoot(host), self.paint, {
       parent,
     });
+
+    if (ops.morph !== undefined) {
+      holeFiberByHost.set(host, hole);
+    }
 
     hole.seen = parent.gen;
     parent.holes.push({
