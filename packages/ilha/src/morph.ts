@@ -495,42 +495,47 @@ const replaceRendered = (fromNode: ChildNode, toNode: Node): void => {
   }
 };
 
-/**
- * While hydrating, a fresh slot host that matches its server host keeps the
- * server host: the hole fiber re-roots onto it, and the child's first paint
- * morphs into the server content. Mismatched hosts replace, as before.
- */
 let hydrating = false;
+
+/**
+ * Keep the server's slot host in place of the fresh one: root the hole in it,
+ * so the child renders into the server's nodes instead of replacing them.
+ * Returns false when the two do not belong together.
+ */
+const adoptSlotHost = (from: Element, to: Element): boolean => {
+  const hole = holeFiberByHost.get(to);
+
+  if (
+    !hole ||
+    hole.closed ||
+    from.localName !== to.localName ||
+    from.getAttribute(SLOT_ATTR) !== to.getAttribute(SLOT_ATTR)
+  ) {
+    return false;
+  }
+
+  hole.root = from;
+  adoptedBy.set(to, from);
+
+  if (to.hasChildNodes()) {
+    // A stream already painted its first value into the fresh host.
+    hole.mounted = undefined;
+    hole.wasHydrated = true;
+    tree.morphChildren(from, to);
+  } else {
+    hole.hydrate = true;
+  }
+
+  return true;
+};
 
 const morphElementPair = (from: Element, to: Element): void => {
   const toSlot = to.getAttribute(SLOT_ATTR);
 
   if (toSlot !== null && hydrating) {
-    // A fresh slot host meets its server host. When the tags and slot ids
-    // match, keep the server host: re-root the hole fiber onto it and mark
-    // it for hydration, so the child's first paint morphs into the server
-    // content instead of mounting from scratch. Animations, focus, media,
-    // and form state survive. Anything else replaces, as before.
-    if (
-      from.localName === to.localName &&
-      from.getAttribute(SLOT_ATTR) === toSlot
-    ) {
-      const hole = holeFiberByHost.get(to);
-
-      if (hole !== undefined && !hole.closed && hole.root === to) {
-        hole.root = from;
-        hole.hydrate = true;
-        // A stream can paint into the fresh host before the morph reaches
-        // it; that record belongs to the discarded host.
-        hole.mounted = undefined;
-        adoptedBy.set(to, from);
-        adoptEvents(from, to);
-
-        return;
-      }
+    if (!adoptSlotHost(from, to)) {
+      replaceRendered(from, to);
     }
-
-    replaceRendered(from, to);
 
     return;
   }
@@ -830,7 +835,7 @@ export const morphInner = (from: Element, to: Element): void => {
   restoreFocus(focus);
 };
 
-/** Morph the first client render into server markup, adopting matching slot hosts. */
+/** Morph the first client render into server markup, keeping its slot hosts. */
 export const hydrateInner = (from: Element, to: Element): void => {
   hydrating = true;
 

@@ -263,6 +263,22 @@ test("a stream child keeps its server nodes across emissions", async () => {
   wrapper.remove();
 });
 
+const Feed = (value: string) => () => (
+  <div>{Stream.make(<p id="feed">{value}</p>)}</div>
+);
+
+test("a stream that emits before adoption wins over the server's value", async () => {
+  const { host, wrapper } = serverHost(await renderToString(Feed("server")));
+  const para = host.querySelector("#feed");
+  mount(host, Feed("client"), { hydrate: true });
+  await settle();
+
+  expect(host.querySelectorAll("#feed")).toHaveLength(1);
+  expect(host.querySelector("#feed")).toBe(para);
+  expect(para?.textContent).toBe("client");
+  wrapper.remove();
+});
+
 let keyReorder: ((names: string[]) => void) | undefined;
 
 const KeyRow = ({ name }: { name?: unknown }) => <li>{String(name)}</li>;
