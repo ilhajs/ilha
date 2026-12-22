@@ -140,6 +140,20 @@ export const clearFiberView = (fiber: FiberLocal): void => {
   fiber.holes = [];
 };
 
+/**
+ * A hydrating hole's first run rendered nothing: paint the empty view so the
+ * host is emptied instead of keeping the server's content. A pending run
+ * keeps the server content until it settles. Root fibers always paint, so
+ * this leaves them alone.
+ */
+export const paintEmptyIfHydrating = (fiber: FiberLocal): void => {
+  if (fiber.parent !== undefined && fiber.hydrate === true && !fiber.closed) {
+    // SAFETY: an empty render is a valid paint input; the painter
+    // materializes it as a placeholder, exactly like a fresh mount of nothing.
+    fiber.paint(undefined as View);
+  }
+};
+
 export const closeFiber = (fiber: FiberLocal): void => {
   if (fiber.closed) {
     return;
