@@ -620,3 +620,95 @@ test("hydration of nested content logs no warnings", async () => {
   expect(warnings).toBe(0);
   wrapper.remove();
 });
+
+let nothingCount = 0;
+
+const NothingChild = () => {
+  nothingCount += 1;
+
+  return nothingCount === 1 ? <p id="something">something</p> : undefined;
+};
+
+const NothingPage = () => (
+  <div>
+    <NothingChild />
+  </div>
+);
+
+test("a hydrated component that renders nothing clears the server content", async () => {
+  nothingCount = 0;
+  const { host, wrapper } = serverHost(await renderToString(NothingPage));
+
+  if (!host.querySelector("#something")) {
+    throw new Error("server nodes missing");
+  }
+
+  mount(host, NothingPage, { hydrate: true });
+  await settle();
+  expect(host.querySelector("#something")).toBeNull();
+  expect(host.textContent).toBe("");
+  wrapper.remove();
+});
+
+let genNothingCount = 0;
+
+const GenNothing = function* GenNothing() {
+  genNothingCount += 1;
+
+  if (genNothingCount === 1) {
+    yield <p id="gen-something">something</p>;
+  }
+};
+
+const GenNothingPage = () => (
+  <div>
+    <GenNothing />
+  </div>
+);
+
+test("a hydrated generator that ends without a view clears the server content", async () => {
+  genNothingCount = 0;
+  const { host, wrapper } = serverHost(await renderToString(GenNothingPage));
+
+  if (!host.querySelector("#gen-something")) {
+    throw new Error("server nodes missing");
+  }
+
+  mount(host, GenNothingPage, { hydrate: true });
+  await settle();
+  expect(host.querySelector("#gen-something")).toBeNull();
+  expect(host.textContent).toBe("");
+  wrapper.remove();
+});
+
+let streamNothingCount = 0;
+
+const StreamNothing = () => {
+  streamNothingCount += 1;
+
+  return streamNothingCount === 1
+    ? Stream.succeed(<p id="stream-something">something</p>)
+    : Stream.empty;
+};
+
+const StreamNothingPage = () => (
+  <div>
+    <StreamNothing />
+  </div>
+);
+
+test("a hydrated stream that completes without emitting clears the server content", async () => {
+  streamNothingCount = 0;
+
+  const { host, wrapper } = serverHost(await renderToString(StreamNothingPage));
+
+  if (!host.querySelector("#stream-something")) {
+    throw new Error("server nodes missing");
+  }
+
+  mount(host, StreamNothingPage, { hydrate: true });
+  await settle();
+  expect(host.querySelector("#stream-something")).toBeNull();
+  expect(host.textContent).toBe("");
+  wrapper.remove();
+});

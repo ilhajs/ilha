@@ -4,7 +4,13 @@ import {
   withTrackGetRun,
 } from "./atom.ts";
 import { interpret } from "./interpret.ts";
-import { closeFiber, makeFiber, makeRuntime, withFiber } from "./runtime.ts";
+import {
+  closeFiber,
+  makeFiber,
+  makeRuntime,
+  paintEmptyIfHydrating,
+  withFiber,
+} from "./runtime.ts";
 import type { FiberLocal } from "./runtime.ts";
 import { isFunction } from "./shared.ts";
 import type { SnapshotValue } from "./snapshot.ts";
@@ -57,7 +63,9 @@ export const runSetup = (fiber: FiberLocal, fn: Component): void => {
             updateRenderDeps(fiber, deps, render);
           }
 
-          if (value !== undefined) {
+          if (value === undefined) {
+            paintEmptyIfHydrating(fiber);
+          } else {
             withFiber(fiber, () => fiber.paint(value));
           }
         } catch (error) {

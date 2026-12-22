@@ -4,7 +4,7 @@ import * as Stream from "effect/Stream";
 import { isAtomHandle, scopeAtomProps } from "./atom.ts";
 import { ilhaWarn } from "./diagnostics.ts";
 import { eventTypeFromProp } from "./events.ts";
-import { closeFiber, makeFiber } from "./runtime.ts";
+import { closeFiber, makeFiber, paintEmptyIfHydrating } from "./runtime.ts";
 import type { FiberLocal, Hole } from "./runtime.ts";
 import {
   isSafeUrlAttrValue,
@@ -417,8 +417,11 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
           Effect.sync(() => self.paint(hole, String(reason)))
         )
       ) as Effect.Effect<void>,
-      // SSR holds renderToString open until the first value lands.
-      ssr ? noop : undefined
+      // SSR holds renderToString open until the first value lands. A client
+      // stream that completes without emitting empties its server host; the
+      // check waits a microtask because the stream can settle before the
+      // hydration morph adopts the host.
+      ssr ? noop : () => hole.runtime.later(() => paintEmptyIfHydrating(hole))
     );
 
     return [host];

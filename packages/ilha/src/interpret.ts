@@ -4,7 +4,7 @@ import type { AtomRegistry } from "effect/reactivity/AtomRegistry";
 import { isInstruction } from "./atom.ts";
 import { ilhaError } from "./diagnostics.ts";
 import type { FiberLocal } from "./runtime.ts";
-import { withFiber } from "./runtime.ts";
+import { paintEmptyIfHydrating, withFiber } from "./runtime.ts";
 import { toError } from "./shared.ts";
 import type { GeneratorFn, View, Yielded } from "./types.ts";
 
@@ -36,7 +36,9 @@ export const interpret = (gen: GeneratorFn, fiber: FiberLocal): void => {
       const { value } = step;
 
       if (step.done) {
-        if (value !== undefined) {
+        if (value === undefined) {
+          paintEmptyIfHydrating(fiber);
+        } else {
           fiber.paint(value);
         }
 
