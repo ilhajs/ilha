@@ -409,19 +409,32 @@ export const createPainter = <Node, El extends PaintEl<Node> & Node>(
   ): Node[] => {
     const { ssr } = fiber.runtime;
     const { hole, host } = openHole(fiber);
+
+    const settled = (ssr ? view.pipe(Stream.take(1)) : view).pipe(
+      Stream.runForEach((v) => Effect.sync(() => self.paint(hole, v))),
+      Effect.tapError((reason) =>
+        Effect.sync(() => self.paint(hole, String(reason)))
+      )
+    );
+
     hole.run(
       // SAFETY: hole.run provides AtomRegistry; stream views need nothing else.
-      (ssr ? view.pipe(Stream.take(1)) : view).pipe(
-        Stream.runForEach((v) => Effect.sync(() => self.paint(hole, v))),
-        Effect.tapError((reason) =>
-          Effect.sync(() => self.paint(hole, String(reason)))
-        )
-      ) as Effect.Effect<void>,
-      // SSR holds renderToString open until the first value lands. A client
-      // stream that completes without emitting empties its server host; the
-      // check waits a microtask because the stream can settle before the
-      // hydration morph adopts the host.
-      ssr ? noop : () => hole.runtime.later(() => paintEmptyIfHydrating(hole))
+      (ssr
+        ? settled
+        : settled.pipe(
+            // A client stream that completes without emitting empties its
+            // server host; the check waits a microtask because the stream
+            // can settle before the hydration morph adopts the host. This
+            // stays inside the pipeline so a live subscription does not
+            // hold the runtime pending and block `onIdle`.
+            Effect.andThen(
+              Effect.sync(() =>
+                hole.runtime.later(() => paintEmptyIfHydrating(hole))
+              )
+            )
+          )) as Effect.Effect<void>,
+      // SSR holds renderToString open until the first value lands.
+      ssr ? noop : undefined
     );
 
     return [host];

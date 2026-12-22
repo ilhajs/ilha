@@ -697,6 +697,40 @@ const StreamNothingPage = () => (
   </div>
 );
 
+const LiveFeed = () => {
+  const s = atom("live");
+
+  return (
+    <div>
+      {Stream.map(Atom.toStream(s.atom), (value: string) => (
+        <p>{value}</p>
+      ))}
+    </div>
+  );
+};
+
+const LivePage = () => (
+  <div>
+    <LiveFeed />
+  </div>
+);
+
+test("a live stream does not hold hydration idle", async () => {
+  const { host, wrapper } = serverHost(await renderToString(LivePage));
+  let idles = 0;
+  mount(host, LivePage, {
+    hydrate: true,
+    onIdle: () => {
+      idles += 1;
+    },
+  });
+  await settle();
+  await settle();
+  expect(host.textContent).toContain("live");
+  expect(idles).toBeGreaterThan(0);
+  wrapper.remove();
+});
+
 test("a hydrated stream that completes without emitting clears the server content", async () => {
   streamNothingCount = 0;
 
