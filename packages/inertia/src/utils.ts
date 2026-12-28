@@ -105,14 +105,13 @@ export const deepEqual = (left: Held, right: Held): boolean => {
 const partsOf = (data: WalkRecord, path: string): string[] =>
   Object.hasOwn(data, path) ? [path] : path.split(".");
 
-/** What is at a dotted path, or null where there is nothing. */
-export const readPath = (
+const readParts = (
   data: WalkRecord,
-  path: string
+  parts: readonly string[]
 ): { value: Held } | null => {
   let value: Held = data;
 
-  for (const part of partsOf(data, path)) {
+  for (const part of parts) {
     if (!isObject(value) || !Object.hasOwn(value, part)) {
       return null;
     }
@@ -123,6 +122,12 @@ export const readPath = (
 
   return { value };
 };
+
+/** What is at a dotted path, or null where there is nothing. */
+export const readPath = (
+  data: WalkRecord,
+  path: string
+): { value: Held } | null => readParts(data, partsOf(data, path));
 
 /** Set what is at a dotted path of `data`, making the records and lists on the way. */
 export const writePath = (
@@ -145,21 +150,34 @@ export const writePath = (
   target[parts.at(-1) ?? path] = value;
 };
 
-/** Take what is at a dotted path out of `data`. */
-export const removePath = (data: WalkRecord, path: string): void => {
-  const parts = partsOf(data, path);
-  const name = parts.pop() ?? path;
-  let target: Held = data;
+/** Take what is at each dotted path out of `data`. List positions are those before the call. */
+export const removePaths = (
+  data: WalkRecord,
+  paths: readonly string[]
+): void => {
+  const taken = new Map<Held[], Set<number>>();
 
-  for (const part of parts) {
-    // SAFETY: a list reads like a record here; anything else ends the walk.
-    target = isObject(target) ? (target as WalkRecord)[part] : undefined;
+  for (const path of paths) {
+    const parts = partsOf(data, path);
+    const name = parts.pop() ?? path;
+    const holder = readParts(data, parts)?.value;
+
+    if (!isObject(holder) || !Object.hasOwn(holder, name)) {
+      continue;
+    }
+
+    if (Array.isArray(holder) && /^\d+$/u.test(name)) {
+      taken.set(holder, (taken.get(holder) ?? new Set()).add(Number(name)));
+    } else {
+      Reflect.deleteProperty(holder, name);
+    }
   }
 
-  if (Array.isArray(target)) {
-    target.splice(Number(name), 1);
-  } else if (isObject(target)) {
-    Reflect.deleteProperty(target, name);
+  for (const [list, indexes] of taken) {
+    // From the end, so that the positions before it hold.
+    for (const index of [...indexes].toSorted((a, b) => b - a)) {
+      list.splice(index, 1);
+    }
   }
 };
 

@@ -35,7 +35,7 @@ import {
   deepClone,
   deepEqual,
   readPath,
-  removePath,
+  removePaths,
   writePath,
 } from "./utils";
 import type { WalkRecord, WalkValue } from "./utils";
@@ -258,6 +258,7 @@ export const useForm = <TForm extends FormDataType<TForm>>(
     } else {
       data.update((current) => {
         const next = deepClone(current);
+        const withoutDefault: string[] = [];
 
         for (const field of fields) {
           // SAFETY: form data is a record of fields.
@@ -267,10 +268,12 @@ export const useForm = <TForm extends FormDataType<TForm>>(
             // SAFETY: form data is a record of fields.
             writePath(next as WalkRecord, field, deepClone(found.value));
           } else {
-            // SAFETY: form data is a record of fields.
-            removePath(next as WalkRecord, field);
+            withoutDefault.push(field);
           }
         }
+
+        // SAFETY: form data is a record of fields.
+        removePaths(next as WalkRecord, withoutDefault);
 
         return next;
       });

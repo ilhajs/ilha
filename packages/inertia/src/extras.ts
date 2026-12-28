@@ -445,7 +445,10 @@ interface InfiniteRefs {
   items: Element | null;
 }
 
-type InfiniteScroller = Partial<ReturnType<typeof useInfiniteScroll>>;
+type InfiniteScroller = Partial<ReturnType<typeof useInfiniteScroll>> & {
+  /** What the marks core watches were last set by. */
+  triggerMode?: string;
+};
 
 interface InfiniteFlags {
   readonly loadingPrevious: boolean;
@@ -590,8 +593,8 @@ const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
     endElement,
     itemsElement,
     loading,
-    manual = false,
-    manualAfter = 0,
+    manual: _manual,
+    manualAfter: _manualAfter,
     next,
     onlyNext = false,
     onlyPrevious = false,
@@ -633,8 +636,47 @@ const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
     }
   };
 
+  const autoLoadNow = (): boolean => {
+    const { manual = false, manualAfter = 0 } = latest().current;
+
+    return !manual && (manualAfter <= 0 || requestCount() < manualAfter);
+  };
+
+  /** What decides which marks core has to watch. */
+  const triggerMode = (): string =>
+    [
+      autoLoadNow(),
+      latest().current.onlyNext ?? false,
+      latest().current.onlyPrevious ?? false,
+    ].join(" ");
+
+  const setTriggers = (): void => {
+    const { elementManager } = scroller();
+
+    if (!elementManager) {
+      return;
+    }
+
+    scroller().triggerMode = triggerMode();
+
+    if (autoLoadNow()) {
+      elementManager.enableTriggers();
+    } else {
+      elementManager.disableTriggers();
+    }
+  };
+
   /** Starts once the list and the marks around it are all in the document. */
   const attach = (): void => {
+    if (scroller().dataManager) {
+      // Every render comes by here. Enabled again, a mark in view loads again.
+      if (scroller().triggerMode !== triggerMode()) {
+        setTriggers();
+      }
+
+      return;
+    }
+
     // SAFETY: a page is HTML, so its elements are HTML elements.
     const [htmlStart, htmlEnd, htmlItems] = [
       elementOr(startElement, refs().start),
@@ -642,7 +684,7 @@ const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
       elementOr(itemsElement, refs().items),
     ] as (HTMLElement | null)[];
 
-    if (scroller().dataManager || !htmlStart || !htmlEnd || !htmlItems) {
+    if (!htmlStart || !htmlEnd || !htmlItems) {
       return;
     }
 
@@ -696,9 +738,7 @@ const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
       instance.dataManager.getLastLoadedPage()
     );
 
-    if (autoLoadNow()) {
-      instance.elementManager.enableTriggers();
-    }
+    setTriggers();
 
     if (autoScroll ?? reverse) {
       const parent = getScrollableParent(htmlItems);
@@ -714,15 +754,8 @@ const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
     }
   };
 
-  const autoLoadNow = (): boolean =>
-    !manual && (manualAfter <= 0 || requestCount() < manualAfter);
-
   watch(requestCount, () => {
-    if (autoLoadNow()) {
-      scroller().elementManager?.enableTriggers();
-    } else {
-      scroller().elementManager?.disableTriggers();
-    }
+    setTriggers();
   });
 
   watch.once(() => () => {

@@ -832,6 +832,50 @@ describe("InfiniteScroll", () => {
     });
   });
 
+  it("loads by itself once it is no longer manual", async () => {
+    await withViewport(async () => {
+      let setManual: (manual: boolean) => void = noopCollect;
+
+      const requests = await open(
+        () => {
+          const isManual = atom(true);
+          setManual = (manual) => {
+            isManual.set(manual);
+          };
+
+          return <InfiniteScroll data="posts" manual={isManual()} />;
+        },
+        {
+          scrollProps: {
+            posts: {
+              currentPage: 1,
+              nextPage: 2,
+              pageName: "page",
+              previousPage: null,
+              reset: false,
+            },
+          },
+        }
+      );
+
+      expect(requests.length).toBe(0);
+
+      setManual(false);
+      await settle();
+      await settle();
+
+      expect(partialOf(requests[0])).toBe("posts");
+
+      setManual(true);
+      await settle();
+      const before = requests.length;
+      SeesEverything.enterAgain();
+      await settle();
+
+      expect(requests.length).toBe(before);
+    });
+  });
+
   it("follows marks and a list that the page has itself", async () => {
     await withViewport(async () => {
       const requests = await open(

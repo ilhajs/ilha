@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import { deepClone, deepEqual, hasPath, removePath, writePath } from "./utils";
+import { deepClone, deepEqual, hasPath, removePaths, writePath } from "./utils";
 
 describe("deepEqual", () => {
   it("tells apart records with other names", () => {
@@ -45,6 +45,13 @@ describe("deepClone", () => {
   });
 });
 
+const left = (...paths: string[]) => {
+  const data = { list: ["A", { name: "B", place: "Faro" }, "C"] };
+  removePaths(data, paths);
+
+  return JSON.stringify(data.list);
+};
+
 describe("paths", () => {
   it("see only what the server sent", () => {
     expect(hasPath({}, "constructor")).toBe(false);
@@ -55,11 +62,32 @@ describe("paths", () => {
 
   it("take out one field or list item", () => {
     const data = { a: { b: 1, c: 2 }, list: [1, 2] };
-    removePath(data, "a.b");
-    removePath(data, "list.0");
-    removePath(data, "none.at.all");
+    removePaths(data, ["a.b", "list.0", "none.at.all"]);
 
     expect(JSON.stringify(data)).toBe('{"a":{"c":2},"list":[2]}');
+  });
+
+  it("take out list items by the positions they had", () => {
+    expect(left("list.0", "list.1")).toBe('["C"]');
+    expect(left("list.1", "list.0")).toBe('["C"]');
+    expect(left("list.0", "list.0")).toBe('[{"name":"B","place":"Faro"},"C"]');
+    expect(left("list.0", "list.1.name")).toBe('[{"place":"Faro"},"C"]');
+  });
+
+  it("take out nothing that is not the data's own", () => {
+    const inherited = { inner: { kept: 1 } };
+    const data = Object.assign(Object.create(inherited), { list: ["A", "B"] });
+
+    removePaths(data, [
+      "__proto__.inner",
+      "inner.kept",
+      "list.unknown",
+      "list.9",
+      "list.length",
+    ]);
+
+    expect(inherited).toEqual({ inner: { kept: 1 } });
+    expect(data.list).toEqual(["A", "B"]);
   });
 
   it("make lists for numbers and leave the prototype alone", () => {

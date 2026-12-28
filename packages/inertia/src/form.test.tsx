@@ -317,6 +317,23 @@ describe("useForm submissions", () => {
     expect(form?.data).toEqual({ address: { city: "Lisbon" }, name: "" });
   });
 
+  it("resets some items of a list, with and without defaults", async () => {
+    let draft: InertiaForm<{ items: string[] }> | null = null;
+
+    await openForm(() => {
+      draft = useForm<{ items: string[] }>({ items: ["first"] });
+
+      return null;
+    });
+
+    // SAFETY: the page rendered, which set it.
+    const opened = draft as InertiaForm<{ items: string[] }> | null;
+    opened?.setData("items", ["A", "B", "C", "D"]);
+    opened?.reset("items.1", "items.0", "items.2");
+
+    expect(opened?.data).toEqual({ items: ["first", "D"] });
+  });
+
   it("resets a field that has no default", async () => {
     let draft: InertiaForm<{ name?: string }> | null = null;
 
