@@ -31,6 +31,7 @@ import {
 import { usePage, useProp } from "./use-page";
 
 interface OpenOptions {
+  readonly latency?: number;
   readonly props?: PageProps;
   readonly scrollProps?: Page["scrollProps"];
   readonly status?: number;
@@ -477,7 +478,7 @@ const withViewport = async (body: () => Promise<void>): Promise<void> => {
 /** Mount one page; `answer` is what the server says to each request. */
 const open = async (
   Page: () => View,
-  { props = {}, scrollProps = {}, status = 200 }: OpenOptions = {}
+  { latency = 0, props = {}, scrollProps = {}, status = 200 }: OpenOptions = {}
 ): Promise<HttpRequestConfig[]> => {
   const requests: HttpRequestConfig[] = [];
 
@@ -490,7 +491,8 @@ const open = async (
     { "/probe": status },
     (config) => {
       requests.push(config);
-    }
+    },
+    latency
   );
   const page = { default: closable(Page) };
   await createInertiaApp({ resolve: () => page });
@@ -593,6 +595,34 @@ describe("WhenVisible in view", () => {
     });
   });
 
+  it("loads other props when data changes during a reload", async () => {
+    await withViewport(async () => {
+      let show: (data: string) => void = noopCollect;
+
+      const requests = await open(
+        () => {
+          const data = atom("stats");
+          show = (next) => {
+            data.set(next);
+          };
+
+          return (
+            <WhenVisible data={data()} fallback={<p class="off">waiting</p>}>
+              <p class="on">{data()}</p>
+            </WhenVisible>
+          );
+        },
+        { latency: 100, props: { stats: 1 } }
+      );
+
+      show("users");
+      await Bun.sleep(150);
+
+      expect(document.querySelector(".on")).toBeNull();
+      expect(requests.map(partialOf)).toEqual(["stats", "users"]);
+    });
+  });
+
   it("loads on a later entry what onBefore rejected, and with always each time", async () => {
     await withViewport(async () => {
       let isAllowed = false;
@@ -655,6 +685,16 @@ describe("usePrefetch", () => {
     await settle();
 
     expect(window.location.search).toBe("?tab=2");
+    expect(document.querySelector(".prefetched")?.textContent).toBe("true");
+
+    // Learned while away: what was known of the first URL is out of date.
+    router.prefetch("/probe?tab=1", {}, { cacheFor: 60_000 });
+    await settle();
+    router.visit("/probe?tab=1", { preserveState: true });
+    await settle();
+    await settle();
+
+    expect(window.location.search).toBe("?tab=1");
     expect(document.querySelector(".prefetched")?.textContent).toBe("true");
     router.flushAll();
   });

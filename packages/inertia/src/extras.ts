@@ -149,17 +149,19 @@ export const WhenVisible = ({
 }: WhenVisibleProps): View => {
   const page = usePage();
   const keys = keysOf(data ?? params?.only);
+  const name = keys.join("\n");
+  // Which props these are about, as `data` may change while a reload runs.
+  const fetching = atom<string | null>(null);
   // Only for a reload of the whole page, which names no props.
-  const answered = atom(false);
-  const fetching = atom(false);
+  const answered = atom<string | null>(null);
 
   const loaded =
     keys.length > 0
       ? keys.every((key) => hasPath(page.props, key))
-      : answered();
+      : answered() === name;
 
   const load = (): void => {
-    if (fetching() || (loaded && !always)) {
+    if (fetching() === name || (loaded && !always)) {
       return;
     }
 
@@ -168,13 +170,16 @@ export const WhenVisible = ({
       ...params,
       only: keys,
       onFinish: (visit) => {
-        answered.set(visit.completed);
-        fetching.set(false);
+        if (visit.completed) {
+          answered.set(name);
+        }
+
+        fetching.update((current) => (current === name ? null : current));
         params?.onFinish?.(visit);
       },
       // Not before: a visit that `onBefore` rejects never finishes.
       onStart: (visit) => {
-        fetching.set(true);
+        fetching.set(name);
         params?.onStart?.(visit);
       },
     });
@@ -222,7 +227,9 @@ export const WhenVisible = ({
     watcher().stop();
   });
 
-  const view = runSlot(loaded ? children : fallback, { fetching: fetching() });
+  const view = runSlot(loaded ? children : fallback, {
+    fetching: fetching() === name,
+  });
 
   if (loaded && !always) {
     return view;
@@ -232,7 +239,7 @@ export const WhenVisible = ({
   const tag = as as "div";
 
   // Other props to load need another element, so that the observer reports it.
-  return h(tag, { key: keys.join("\n"), ref: watcher().ref }, view);
+  return h(tag, { key: name, ref: watcher().ref }, view);
 };
 
 /**
@@ -337,21 +344,19 @@ export interface UsePrefetchResult {
   readonly flush: () => void;
 }
 
-const isHere = (visited: URL): boolean =>
-  visited.pathname + visited.search ===
-  window.location.pathname + window.location.search;
+const urlHere = (): string =>
+  globalThis.window === undefined
+    ? ""
+    : window.location.pathname + window.location.search;
 
 /** Prefetch state for the current URL. Mirrors the other adapters' `usePrefetch`. */
 export const usePrefetch = (options: VisitOptions = {}): UsePrefetchResult => {
   // In a layout this outlives the page, so render again for the next URL.
   context(PageContext)();
+  const version = atom(0);
+  version();
 
-  const url =
-    globalThis.window === undefined
-      ? ""
-      : window.location.pathname + window.location.search;
-
-  const lookUp = () => {
+  const lookUp = (url: string) => {
     const cached = url === "" ? null : router.getCached(url, options);
 
     return {
@@ -362,32 +367,42 @@ export const usePrefetch = (options: VisitOptions = {}): UsePrefetchResult => {
     };
   };
 
-  const state = atom.lazy(lookUp);
+  const held = atom.lazy(() => ({ current: lookUp(urlHere()) }), {
+    snapshot: false,
+  });
+
+  /** What is known of the current URL; nothing of another one stays. */
+  const stateHere = () => {
+    const url = urlHere();
+
+    if (held().current.url !== url) {
+      held().current = lookUp(url);
+    }
+
+    return held().current;
+  };
+
+  const learn = (
+    { pathname, search }: URL,
+    news: Partial<UsePrefetchResult>
+  ): void => {
+    if (pathname + search === urlHere()) {
+      held().current = { ...stateHere(), ...news };
+      version.update((current) => current + 1);
+    }
+  };
 
   watch.once(() => {
     const onPrefetching = router.on("prefetching", (event) => {
-      const { url: visited } = event.detail.visit;
-
-      if (isHere(visited)) {
-        state.update((current) => ({
-          ...current,
-          isPrefetching: true,
-          url: visited.pathname + visited.search,
-        }));
-      }
+      learn(event.detail.visit.url, { isPrefetching: true });
     });
 
     const onPrefetched = router.on("prefetched", (event) => {
-      const { url: visited } = event.detail.visit;
-
-      if (isHere(visited)) {
-        state.set({
-          isPrefetched: true,
-          isPrefetching: false,
-          lastUpdatedAt: event.detail.fetchedAt,
-          url: visited.pathname + visited.search,
-        });
-      }
+      learn(event.detail.visit.url, {
+        isPrefetched: true,
+        isPrefetching: false,
+        lastUpdatedAt: event.detail.fetchedAt,
+      });
     });
 
     return () => {
@@ -396,12 +411,11 @@ export const usePrefetch = (options: VisitOptions = {}): UsePrefetchResult => {
     };
   });
 
-  const { isPrefetched, isPrefetching, lastUpdatedAt } =
-    state().url === url ? state() : lookUp();
+  const { isPrefetched, isPrefetching, lastUpdatedAt } = stateHere();
 
   return {
     flush: () => {
-      router.flush(url, options);
+      router.flush(urlHere(), options);
     },
     isPrefetched,
     isPrefetching,

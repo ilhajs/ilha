@@ -317,6 +317,24 @@ describe("useForm submissions", () => {
     expect(form?.data).toEqual({ address: { city: "Lisbon" }, name: "" });
   });
 
+  it("resets a field that has no default", async () => {
+    let draft: InertiaForm<{ name?: string }> | null = null;
+
+    await openForm(() => {
+      draft = useForm<{ name?: string }>({});
+
+      return null;
+    });
+
+    // SAFETY: the page rendered, which set it.
+    const opened = draft as InertiaForm<{ name?: string }> | null;
+    opened?.setData("name", "Ada");
+    opened?.reset("name");
+
+    expect(opened?.data).toEqual({});
+    expect(opened?.isDirty).toBe(false);
+  });
+
   it("stays busy until the last of two submissions is over", async () => {
     let latency = 20;
     let cancelled = 0;
@@ -489,5 +507,23 @@ describe("Form", () => {
 
     expect(nameInput()?.value).toBe("Grace");
     expect(document.querySelector(".dirty")?.textContent).toBe("false");
+  });
+
+  it("takes as defaults what was sent, not what was typed since", async () => {
+    await openForm(
+      pageWith({ action: "/save", method: "post", setDefaultsOnSuccess: true }),
+      { latency: 60 }
+    );
+    await type("Ada");
+    slot?.submit();
+    await type("Grace");
+    await Bun.sleep(80);
+
+    expect(nameInput()?.value).toBe("Grace");
+    expect(document.querySelector(".dirty")?.textContent).toBe("true");
+
+    slot?.reset();
+
+    expect(nameInput()?.value).toBe("Ada");
   });
 });

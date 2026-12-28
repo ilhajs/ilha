@@ -30,7 +30,14 @@ import type { View } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
 import { runSlot } from "./extras";
-import { browserRef, deepClone, deepEqual, readPath, writePath } from "./utils";
+import {
+  browserRef,
+  deepClone,
+  deepEqual,
+  readPath,
+  removePath,
+  writePath,
+} from "./utils";
 import type { WalkRecord, WalkValue } from "./utils";
 
 const RECENT_SUCCESS_MS = 2000;
@@ -259,6 +266,9 @@ export const useForm = <TForm extends FormDataType<TForm>>(
           if (found) {
             // SAFETY: form data is a record of fields.
             writePath(next as WalkRecord, field, deepClone(found.value));
+          } else {
+            // SAFETY: form data is a record of fields.
+            removePath(next as WalkRecord, field);
           }
         }
 
@@ -533,13 +543,6 @@ const watchFields = (onChange: (isDirty: boolean) => void) => {
     queueMicrotask(compare);
   };
 
-  const setDefaults = (): void => {
-    if (form) {
-      defaults = new FormData(form);
-      onChange(false);
-    }
-  };
-
   return {
     collect,
     // Every render calls this with null and the element again.
@@ -570,7 +573,11 @@ const watchFields = (onChange: (isDirty: boolean) => void) => {
         compare();
       }
     },
-    setDefaults,
+    setDefaults: (next: FormData): void => {
+      defaults = next;
+      compare();
+    },
+    snapshot: (): FormData => (form ? new FormData(form) : new FormData()),
     stop: (): void => {
       stop();
     },
@@ -637,6 +644,8 @@ export const Form = ({
 
   const submit = (submitter: HTMLElement | null = null): void => {
     const collected = fields().collect(submitter);
+    // The visitor may type on while the request runs.
+    const sent = fields().snapshot();
 
     const [url, payload] = mergeDataIntoQueryString(
       verb,
@@ -663,7 +672,7 @@ export const Form = ({
         resetWhen(resetOnSuccess);
 
         if (setDefaultsOnSuccess) {
-          fields().setDefaults();
+          fields().setDefaults(sent);
         }
 
         return result;

@@ -20,8 +20,12 @@ export type WalkValue =
 
 type Held = WalkValue | undefined;
 
+/** A record without a prototype is an object too, so `instanceof` will not do. */
+const isObject = (value: Held): value is object & Held =>
+  typeof value === "object" && value !== null;
+
 const isRecord = (value: Held): value is WalkRecord => {
-  if (!(value instanceof Object)) {
+  if (!isObject(value)) {
     return false;
   }
 
@@ -54,11 +58,11 @@ export const deepClone = <T>(value: T): T =>
   cloneValue(value as Held) as T;
 
 /** `new FormData(form)` makes a new empty `File` each time for an unused file input. */
-const equalFiles = (left: File, right: File): boolean =>
+const isSameEmptyFile = (left: File, right: File): boolean =>
+  left.size === 0 &&
+  right.size === 0 &&
   left.name === right.name &&
-  left.size === right.size &&
-  left.type === right.type &&
-  (left.size === 0 || left.lastModified === right.lastModified);
+  left.type === right.type;
 
 /** Deep equality for form data and defaults. */
 export const deepEqual = (left: Held, right: Held): boolean => {
@@ -71,13 +75,14 @@ export const deepEqual = (left: Held, right: Held): boolean => {
   }
 
   if (left instanceof File && right instanceof File) {
-    return equalFiles(left, right);
+    return isSameEmptyFile(left, right);
   }
 
   if (Array.isArray(left) && Array.isArray(right)) {
     return (
       left.length === right.length &&
-      left.every((item, index) => deepEqual(item, right[index]))
+      // By index, because `every` skips the holes of a list.
+      [...left.keys()].every((index) => deepEqual(left[index], right[index]))
     );
   }
 
@@ -108,7 +113,7 @@ export const readPath = (
   let value: Held = data;
 
   for (const part of partsOf(data, path)) {
-    if (!(value instanceof Object) || !Object.hasOwn(value, part)) {
+    if (!isObject(value) || !Object.hasOwn(value, part)) {
       return null;
     }
 
@@ -129,7 +134,7 @@ export const writePath = (
   let target = data;
 
   for (const [index, part] of parts.slice(0, -1).entries()) {
-    if (!Object.hasOwn(target, part) || !(target[part] instanceof Object)) {
+    if (!Object.hasOwn(target, part) || !isObject(target[part])) {
       target[part] = /^\d+$/u.test(parts[index + 1] ?? "") ? [] : {};
     }
 
@@ -138,6 +143,24 @@ export const writePath = (
   }
 
   target[parts.at(-1) ?? path] = value;
+};
+
+/** Take what is at a dotted path out of `data`. */
+export const removePath = (data: WalkRecord, path: string): void => {
+  const parts = partsOf(data, path);
+  const name = parts.pop() ?? path;
+  let target: Held = data;
+
+  for (const part of parts) {
+    // SAFETY: a list reads like a record here; anything else ends the walk.
+    target = isObject(target) ? (target as WalkRecord)[part] : undefined;
+  }
+
+  if (Array.isArray(target)) {
+    target.splice(Number(name), 1);
+  } else if (isObject(target)) {
+    Reflect.deleteProperty(target, name);
+  }
 };
 
 /** True when the page has the prop at a dotted path; `null` counts. */
