@@ -3,6 +3,8 @@ import {
   formDataToObject,
   isUrlMethodPair,
   mergeDataIntoQueryString,
+  observeFormChanges,
+  resetFormFields,
   router,
   UseFormUtils,
 } from "@inertiajs/core";
@@ -28,24 +30,30 @@ import type { View } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
 import { runSlot } from "./extras";
-import { deepClone, deepEqual } from "./utils";
+import { browserRef, deepClone, deepEqual, readPath, writePath } from "./utils";
 import type { WalkRecord, WalkValue } from "./utils";
 
 const RECENT_SUCCESS_MS = 2000;
 
 type ErrorMap = Record<string, ErrorValue>;
 
-/** setData input: a patch object, an updater, or a dotted key. */
-export type SetDataInput<TForm> =
-  | Partial<TForm>
-  | ((previous: TForm) => TForm)
-  | FormDataKeys<TForm>;
+/** Set fields of a form: a patch, an updater, or one field by its dotted path. */
+export interface SetDataAction<TForm> {
+  (input: Partial<TForm> | ((previous: TForm) => TForm)): void;
+  <Key extends FormDataKeys<TForm>>(
+    field: Key,
+    value: FormDataValues<TForm, Key>
+  ): void;
+}
 
-/** setData overloads: object, updater, or key/value pair. */
-export type SetDataAction<TForm> = (
-  input: SetDataInput<TForm>,
-  value?: FormDataValues<TForm, FormDataKeys<TForm>> | WalkValue
-) => void;
+/** Set what `reset()` goes back to: the current data, a patch, or one field. */
+export interface SetDefaultsAction<TForm> {
+  (patch?: Partial<TForm>): void;
+  <Key extends FormDataKeys<TForm>>(
+    field: Key,
+    value: FormDataValues<TForm, Key>
+  ): void;
+}
 
 /** Form state a `useForm()` result exposes. Reads subscribe the component. */
 export interface InertiaForm<TForm extends object> {
@@ -59,10 +67,7 @@ export interface InertiaForm<TForm extends object> {
   readonly recentlySuccessful: boolean;
   readonly setData: SetDataAction<TForm>;
   readonly transform: (next: UseFormTransformCallback<TForm>) => void;
-  readonly setDefaults: (
-    fields?: Partial<TForm> | FormDataKeys<TForm>,
-    value?: WalkValue
-  ) => void;
+  readonly setDefaults: SetDefaultsAction<TForm>;
   readonly reset: (...fields: FormDataKeys<TForm>[]) => void;
   readonly clearErrors: (...fields: string[]) => void;
   readonly resetAndClearErrors: (...fields: FormDataKeys<TForm>[]) => void;
@@ -79,17 +84,26 @@ export interface InertiaForm<TForm extends object> {
   readonly cancel: () => void;
 }
 
-interface CancelToken {
+interface Submission {
   cancel: () => void;
 }
 
 const isUpdater = <TForm>(
-  value: SetDataInput<TForm>
-): value is (previous: TForm) => TForm =>
-  value instanceof Object && "call" in value;
+  input: Partial<TForm> | ((previous: TForm) => TForm) | string
+): input is (previous: TForm) => TForm => typeof input === "function";
 
 const isThunk = <T>(value: T | (() => T)): value is () => T =>
-  value instanceof Object && "call" in value;
+  typeof value === "function";
+
+interface OwnState {
+  /** An `async` submit leaves the ones before it running. */
+  readonly pending: Set<Submission>;
+  isMounted: boolean;
+  hasNewDefaults: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+}
+
+const noop = (): void => undefined;
 
 // SAFETY: remembered values were stored by this form under the same key.
 const restoreForm = <T>(key: string): T | undefined =>
@@ -102,28 +116,37 @@ const restoreForm = <T>(key: string): T | undefined =>
 export const useForm = <TForm extends FormDataType<TForm>>(
   ...args: UseFormArguments<TForm>
 ): InertiaForm<TForm> => {
-  const { data: dataOption, rememberKey } = UseFormUtils.parseUseFormArguments(
-    ...args
-  );
-
-  const initial = deepClone(isThunk(dataOption) ? dataOption() : dataOption);
+  const {
+    data: dataOption,
+    precognitionEndpoint: endpoint,
+    rememberKey,
+  } = UseFormUtils.parseUseFormArguments(...args);
 
   const onClient = globalThis.window !== undefined;
   const dataKey = rememberKey === null ? null : `${rememberKey}:data`;
   const errorsKey = rememberKey === null ? null : `${rememberKey}:errors`;
 
-  const data = atom<TForm>(
-    onClient && dataKey !== null
-      ? (restoreForm<TForm>(dataKey) ?? initial)
-      : initial
+  const initial = atom.lazy(
+    () => ({
+      data: deepClone(isThunk(dataOption) ? dataOption() : dataOption),
+    }),
+    { snapshot: false }
   );
 
-  const defaults = atom<TForm>(deepClone(initial));
+  const data = atom.lazy<TForm>(
+    () =>
+      (onClient && dataKey !== null
+        ? restoreForm<TForm>(dataKey)
+        : undefined) ?? initial().data
+  );
 
-  const errors = atom<ErrorMap>(
-    onClient && errorsKey !== null
-      ? (restoreForm<ErrorMap>(errorsKey) ?? {})
-      : {}
+  const defaults = atom.lazy<TForm>(() => deepClone(initial().data));
+
+  const errors = atom.lazy<ErrorMap>(
+    () =>
+      (onClient && errorsKey !== null
+        ? restoreForm<ErrorMap>(errorsKey)
+        : undefined) ?? {}
   );
 
   const processing = atom(false);
@@ -135,22 +158,18 @@ export const useForm = <TForm extends FormDataType<TForm>>(
     current: UseFormTransformCallback<TForm>;
   }>(() => ({ current: (formData) => formData }), { snapshot: false });
 
-  const cancelHolder = atom.lazy<{ current: CancelToken | null }>(
-    () => ({ current: null }),
-    {
-      snapshot: false,
-    }
-  );
-
-  const timer = atom.lazy<{ current?: ReturnType<typeof setTimeout> }>(
-    () => ({}),
-    {
-      snapshot: false,
-    }
+  const own = atom.lazy(
+    (): OwnState => ({
+      hasNewDefaults: false,
+      isMounted: true,
+      pending: new Set(),
+    }),
+    { snapshot: false }
   );
 
   watch.once(() => () => {
-    clearTimeout(timer().current);
+    own().isMounted = false;
+    clearTimeout(own().timer);
   });
 
   const persist = (): void => {
@@ -160,65 +179,48 @@ export const useForm = <TForm extends FormDataType<TForm>>(
     }
   };
 
-  const setData: SetDataAction<TForm> = (input, value) => {
-    if (isUpdater(input)) {
-      data.update((current) => input(current));
-    } else if (input instanceof Object) {
-      data.update((current) => ({ ...current, ...input }));
-    } else {
-      const path = input.split(".");
-
-      data.update((current) => {
-        const next = deepClone(current);
-
-        // SAFETY: form data is a JSON-ish record at every level.
-        let target = next as WalkRecord;
-
-        for (let index = 0; index < path.length - 1; index += 1) {
-          const part = path[index];
-
-          if (!(target[part] instanceof Object)) {
-            target[part] = {};
-          }
-
-          // SAFETY: non-object children are replaced with a record just above.
-          target = target[part] as WalkRecord;
-        }
-
-        const last = path.at(-1);
-
-        if (last !== undefined) {
-          // SAFETY: field values share the form data value shape.
-          target[last] = value as WalkValue;
-        }
-
-        return next;
-      });
+  /** A copy of `current` with a patch or one field put in. */
+  const change = (
+    current: TForm,
+    input: Partial<TForm> | string,
+    value: WalkValue
+  ): TForm => {
+    if (input instanceof Object) {
+      return { ...current, ...input };
     }
 
+    const next = deepClone(current);
+    // SAFETY: form data is a record of fields.
+    writePath(next as WalkRecord, input, value);
+
+    return next;
+  };
+
+  // SAFETY: the overloads only pair a field with its own type of value.
+  const setData = ((
+    input: Partial<TForm> | ((previous: TForm) => TForm) | string,
+    value?: WalkValue
+  ): void => {
+    data.update((current) =>
+      isUpdater(input) ? input(current) : change(current, input, value)
+    );
     persist();
-  };
+  }) as SetDataAction<TForm>;
 
-  const setDefaults: InertiaForm<TForm>["setDefaults"] = (fields, value) => {
-    if (fields === undefined) {
-      defaults.set(deepClone(data()));
-
-      return;
-    }
-
-    if (fields instanceof Object) {
-      defaults.update((current) => ({ ...current, ...fields }));
-
-      return;
-    }
-
-    // SAFETY: only the named field changes; the rest keeps the TForm shape.
-    defaults.update((current) => ({ ...current, [fields]: value }) as TForm);
-  };
+  // SAFETY: the overloads only pair a field with its own type of value.
+  const setDefaults = ((
+    input?: Partial<TForm> | string,
+    value?: WalkValue
+  ): void => {
+    own().hasNewDefaults = true;
+    defaults.update((current) =>
+      input === undefined ? deepClone(data()) : change(current, input, value)
+    );
+  }) as SetDefaultsAction<TForm>;
 
   const setError: InertiaForm<TForm>["setError"] = (fieldOrErrors, value) => {
     if (fieldOrErrors instanceof Object) {
-      errors.set({ ...fieldOrErrors });
+      errors.update((current) => ({ ...current, ...fieldOrErrors }));
     } else {
       // SAFETY: error values are strings unless the config overrides them.
       const message = value as ErrorValue;
@@ -247,19 +249,20 @@ export const useForm = <TForm extends FormDataType<TForm>>(
     if (fields.length === 0) {
       data.set(deepClone(defaults()));
     } else {
-      // SAFETY: form data is a record of fields.
-      const base = defaults() as WalkRecord;
-
       data.update((current) => {
-        // SAFETY: resetting named fields keeps the TForm shape.
-        const next = { ...current } as WalkRecord;
+        const next = deepClone(current);
 
         for (const field of fields) {
-          next[field] = deepClone(base[field]);
+          // SAFETY: form data is a record of fields.
+          const found = readPath(defaults() as WalkRecord, field);
+
+          if (found) {
+            // SAFETY: form data is a record of fields.
+            writePath(next as WalkRecord, field, deepClone(found.value));
+          }
         }
 
-        // SAFETY: only the named fields change; the shape is still TForm.
-        return next as TForm;
+        return next;
       });
     }
 
@@ -273,7 +276,7 @@ export const useForm = <TForm extends FormDataType<TForm>>(
   const submit = (...submitArgs: UseFormSubmitArguments): void => {
     const { method, options, url } = UseFormUtils.parseSubmitArguments(
       submitArgs,
-      null
+      endpoint
     );
 
     // SAFETY: the transform maps form data onto the request payload.
@@ -281,34 +284,43 @@ export const useForm = <TForm extends FormDataType<TForm>>(
       deepClone(data())
     ) as RequestPayload;
 
-    batch(() => {
-      clearTimeout(timer().current);
-      errors.set({});
-      processing.set(true);
-      progress.set(null);
-      wasSuccessful.set(false);
-      recentlySuccessful.set(false);
-    });
+    const submission: Submission = { cancel: noop };
 
-    persist();
-
+    // The state changes only as the visit goes on: `onBefore` may reject it.
     const request: VisitOptions = {
       ...options,
+      onBefore: (visit) => {
+        const allowed = options.onBefore?.(visit);
+
+        if (allowed !== false) {
+          clearTimeout(own().timer);
+          wasSuccessful.set(false);
+          recentlySuccessful.set(false);
+        }
+
+        return allowed;
+      },
       onCancelToken: (token) => {
-        cancelHolder().current = token;
+        submission.cancel = token.cancel;
 
         return options.onCancelToken?.(token);
       },
       onError: (visitErrors) => {
-        // SAFETY: validation responses carry the page's field errors.
-        errors.set({ ...(visitErrors as ErrorMap) });
-        persist();
+        if (own().isMounted) {
+          // SAFETY: validation responses carry the page's field errors.
+          errors.set({ ...(visitErrors as ErrorMap) });
+          persist();
+        }
 
         return options.onError?.(visitErrors);
       },
       onFinish: (visit) => {
-        processing.set(false);
-        cancelHolder().current = null;
+        own().pending.delete(submission);
+
+        if (own().pending.size === 0) {
+          processing.set(false);
+          progress.set(null);
+        }
 
         return options.onFinish?.(visit);
       },
@@ -318,28 +330,41 @@ export const useForm = <TForm extends FormDataType<TForm>>(
         return options.onProgress?.(event);
       },
       onStart: (visit) => {
+        own().pending.add(submission);
         processing.set(true);
 
         return options.onStart?.(visit);
       },
-      onSuccess: (page) => {
-        batch(() => {
-          wasSuccessful.set(true);
-          recentlySuccessful.set(true);
+      onSuccess: async (page) => {
+        if (own().isMounted) {
+          batch(() => {
+            errors.set({});
+            wasSuccessful.set(true);
+            recentlySuccessful.set(true);
+          });
+          persist();
+          clearTimeout(own().timer);
+          own().timer = setTimeout(
+            markRequestOld,
+            config.get("form.recentlySuccessfulDuration") ?? RECENT_SUCCESS_MS
+          );
+        }
+
+        own().hasNewDefaults = false;
+
+        const result = await options.onSuccess?.(page);
+
+        // The callback comes first, so that `reset()` in it clears the form.
+        if (own().isMounted && !own().hasNewDefaults) {
           defaults.set(deepClone(data()));
-        });
+        }
 
-        timer().current = setTimeout(
-          markRequestOld,
-          config.get("form.recentlySuccessfulDuration") ?? RECENT_SUCCESS_MS
-        );
-
-        return options.onSuccess?.(page);
+        return result;
       },
     };
 
     if (method === "delete") {
-      router.delete(url, request);
+      router.delete(url, { ...request, data: payload });
     } else if (method === "get") {
       router.get(url, payload, request);
     } else if (method === "query") {
@@ -351,7 +376,9 @@ export const useForm = <TForm extends FormDataType<TForm>>(
 
   const form: InertiaForm<TForm> = {
     cancel: () => {
-      cancelHolder().current?.cancel();
+      for (const submission of own().pending) {
+        submission.cancel();
+      }
     },
     clearErrors,
     get data() {
@@ -371,8 +398,8 @@ export const useForm = <TForm extends FormDataType<TForm>>(
       return Object.keys(errors()).length > 0;
     },
     get isDirty() {
-      // SAFETY: form data and defaults share the TForm shape.
-      return !deepEqual(data() as WalkValue, defaults() as WalkValue);
+      // SAFETY: form data is a record of fields.
+      return !deepEqual(data() as WalkRecord, defaults() as WalkRecord);
     },
     patch: (url: string, options: UseFormSubmitOptions = {}): void => {
       submit("patch", url, options);
@@ -419,11 +446,12 @@ export const useRemember = <State>(
 ): [State, (value: State) => void] => {
   const onClient = globalThis.window !== undefined;
 
-  const state = atom<State>(
-    onClient && key !== undefined
-      ? (restoreForm<State>(key) ?? initial)
-      : initial
-  );
+  const state = atom.lazy<State>(() => {
+    const held =
+      onClient && key !== undefined ? restoreForm<State>(key) : undefined;
+
+    return held === undefined ? initial : held;
+  });
 
   return [
     state(),
@@ -440,91 +468,246 @@ export const useRemember = <State>(
 /** Fields an uncontrolled `Form` collects. */
 export type InertiaFormFields = Record<string, FormDataConvertible>;
 
-/** Loose field bag for uncontrolled `Form` slot props. */
-export type InertiaFormFieldBag = Record<string, never>;
+/** What the children of a `Form` can read and do. */
+export interface InertiaFormSlot extends Pick<
+  InertiaForm<Record<string, never>>,
+  | "cancel"
+  | "clearErrors"
+  | "hasErrors"
+  | "processing"
+  | "progress"
+  | "recentlySuccessful"
+  | "wasSuccessful"
+> {
+  readonly errors: Partial<Record<string, ErrorValue>>;
+  /** Whether the inputs differ from what they first held. */
+  readonly isDirty: boolean;
+  readonly setError: (field: string, value: ErrorValue) => void;
+  /** Put back what the inputs first held, all or those with these names. */
+  readonly reset: (...names: string[]) => void;
+  readonly resetAndClearErrors: (...names: string[]) => void;
+  readonly submit: () => void;
+}
 
 export interface InertiaFormProps {
+  /** Where to send the form. Default: the current URL. */
   readonly action?: string | UrlMethodPair;
+  /** Default `get`, as in HTML. */
   readonly method?: Method | Uppercase<Method>;
   readonly headers?: Record<string, string>;
   readonly queryStringArrayFormat?: VisitOptions["queryStringArrayFormat"];
   readonly errorBag?: string | null;
   readonly showProgress?: boolean;
+  /** Change what the inputs hold before it is sent. */
   readonly transform?: (data: InertiaFormFields) => InertiaFormFields;
   readonly options?: UseFormSubmitOptions;
-  readonly children: View | ((form: InertiaForm<InertiaFormFieldBag>) => View);
+  /** Reset the inputs, or those with these names, after a success. */
+  readonly resetOnSuccess?: boolean | readonly string[];
+  /** Reset the inputs, or those with these names, after errors. */
+  readonly resetOnError?: boolean | readonly string[];
+  /** Take what was sent as the new defaults after a success. */
+  readonly setDefaultsOnSuccess?: boolean;
+  readonly children: View | ((form: InertiaFormSlot) => View);
 }
 
 type NativeFormProps = Omit<
   JSX.IntrinsicElements["form"],
-  keyof InertiaFormProps | "onsubmit"
+  keyof InertiaFormProps | "onsubmit" | "ref"
 >;
+
+/** The inputs of a `<form>` against what they first held. */
+const watchFields = (onChange: (isDirty: boolean) => void) => {
+  let form: HTMLFormElement | null = null;
+  let defaults = new FormData();
+  let stop = noop;
+
+  const collect = (submitter: HTMLElement | null = null): InertiaFormFields =>
+    form ? formDataToObject(new FormData(form, submitter)) : {};
+
+  const compare = (): void => {
+    onChange(!deepEqual(collect(), formDataToObject(defaults)));
+  };
+
+  // A form resets its inputs only after the event.
+  const compareLater = (): void => {
+    queueMicrotask(compare);
+  };
+
+  const setDefaults = (): void => {
+    if (form) {
+      defaults = new FormData(form);
+      onChange(false);
+    }
+  };
+
+  return {
+    collect,
+    // Every render calls this with null and the element again.
+    ref: browserRef((element) => {
+      if (!(element instanceof HTMLFormElement) || element === form) {
+        return;
+      }
+
+      stop();
+      form = element;
+      defaults = new FormData(element);
+
+      const stopObserving = observeFormChanges(element, compare);
+      element.addEventListener("input", compare);
+      element.addEventListener("change", compare);
+      element.addEventListener("reset", compareLater);
+
+      stop = () => {
+        stopObserving();
+        element.removeEventListener("input", compare);
+        element.removeEventListener("change", compare);
+        element.removeEventListener("reset", compareLater);
+      };
+    }),
+    reset: (names: readonly string[]): void => {
+      if (form) {
+        resetFormFields(form, defaults, [...names]);
+        compare();
+      }
+    },
+    setDefaults,
+    stop: (): void => {
+      stop();
+    },
+  };
+};
 
 /**
  * Uncontrolled form with its own state. Gathers `FormData` on submit and
  * sends it through the Inertia router. Pass a function as children to read
  * the form state (errors, processing) while rendering.
+ *
+ * Leave `value` off its inputs: ilha writes that back on every render. For a
+ * form that starts filled in, use `useForm()`.
  */
 export const Form = ({
-  action,
+  action = "",
   children,
   errorBag,
   headers,
-  method = "post",
+  method = "get",
   options = {},
   queryStringArrayFormat,
+  resetOnError = false,
+  resetOnSuccess = false,
+  setDefaultsOnSuccess = false,
   showProgress = true,
   transform,
   ...attributes
 }: InertiaFormProps & NativeFormProps): View => {
-  // SAFETY: the uncontrolled form holds the same field shape it submits.
-  const fields = useForm({}) as InertiaForm<InertiaFormFieldBag>;
+  // SAFETY: the fields live in the inputs; this form only carries the state.
+  const form = useForm({}) as InertiaForm<Record<string, never>>;
+  const isDirty = atom(false);
+
+  const fields = atom.lazy(
+    () =>
+      watchFields((next) => {
+        isDirty.set(next);
+      }),
+    { snapshot: false }
+  );
+
+  watch.once(() => () => {
+    fields().stop();
+  });
+
+  const { method: rawVerb, url: address } = isUrlMethodPair(action)
+    ? action
+    : { method, url: action };
+
+  // SAFETY: method names are HTTP verbs; lowercasing normalizes the accepted uppercase form.
+  const verb = rawVerb.toLowerCase() as Method;
+
+  const reset = (...names: string[]): void => {
+    fields().reset(names);
+  };
+
+  const resetWhen = (which: boolean | readonly string[]): void => {
+    if (which === true) {
+      reset();
+    } else if (which !== false && which.length > 0) {
+      reset(...which);
+    }
+  };
+
+  const submit = (submitter: HTMLElement | null = null): void => {
+    const collected = fields().collect(submitter);
+
+    const [url, payload] = mergeDataIntoQueryString(
+      verb,
+      address === ""
+        ? window.location.pathname + window.location.search
+        : address,
+      transform ? transform(collected) : collected,
+      queryStringArrayFormat
+    );
+
+    form.transform(() => payload);
+    form.submit(verb, url, {
+      errorBag: errorBag ?? undefined,
+      headers,
+      queryStringArrayFormat,
+      showProgress,
+      ...options,
+      onError: async (errors) => {
+        await options.onError?.(errors);
+        resetWhen(resetOnError);
+      },
+      onSuccess: async (page) => {
+        const result = await options.onSuccess?.(page);
+        resetWhen(resetOnSuccess);
+
+        if (setDefaultsOnSuccess) {
+          fields().setDefaults();
+        }
+
+        return result;
+      },
+    });
+  };
+
+  const slot: InertiaFormSlot = {
+    cancel: form.cancel,
+    clearErrors: form.clearErrors,
+    errors: form.errors,
+    hasErrors: form.hasErrors,
+    isDirty: isDirty(),
+    processing: form.processing,
+    progress: form.progress,
+    recentlySuccessful: form.recentlySuccessful,
+    reset,
+    resetAndClearErrors: (...names) => {
+      reset(...names);
+      form.clearErrors(...names);
+    },
+    setError: (field, value) => {
+      form.setError({ [field]: value });
+    },
+    submit: () => {
+      submit();
+    },
+    wasSuccessful: form.wasSuccessful,
+  };
 
   return h(
     "form",
     {
       ...attributes,
-      "aria-busy": String(fields.processing),
+      // For a submit before the scripts run: never fields of a POST in the URL.
+      action: address === "" ? undefined : address,
+      "aria-busy": String(form.processing),
+      method: verb === "get" ? "get" : "post",
       onsubmit: (event: SubmitEvent): void => {
         event.preventDefault();
-
-        // SAFETY: submit events fire on the form element.
-        const target = event.currentTarget as HTMLFormElement | null;
-
-        // SAFETY: the form only carries text and file fields.
-        const submitted = (
-          target ? formDataToObject(new FormData(target)) : {}
-        ) as Record<string, FormDataConvertible>;
-
-        const pair =
-          action !== undefined && isUrlMethodPair(action) ? action : null;
-
-        // SAFETY: method names are HTTP verbs; lowercasing normalizes the accepted uppercase form.
-        const verb = (pair ? pair.method : method).toLowerCase() as Method;
-        // SAFETY: a non-pair action is a URL string.
-        const plainAction = action as string | undefined;
-
-        const destination = pair
-          ? pair.url
-          : (plainAction ?? window.location.pathname);
-
-        const [url, payload] = mergeDataIntoQueryString(
-          verb,
-          destination,
-          submitted,
-          queryStringArrayFormat
-        );
-
-        fields.transform(() => (transform ? transform(payload) : payload));
-        fields.submit(verb, url, {
-          errorBag: errorBag ?? undefined,
-          headers,
-          queryStringArrayFormat,
-          showProgress,
-          ...options,
-        });
+        submit(event.submitter);
       },
+      ref: fields().ref,
     },
-    runSlot<InertiaForm<InertiaFormFieldBag>>(children, fields)
+    runSlot(children, slot)
   );
 };

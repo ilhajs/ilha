@@ -13,17 +13,17 @@ import type {
   ReloadOptions,
   VisitOptions,
 } from "@inertiajs/core";
-import { atom, h, watch } from "ilha";
+import { atom, context, h, watch } from "ilha";
 import type { View } from "ilha";
 import type { JSX } from "ilha/jsx-runtime";
 
+import { PageContext } from "./context";
 import { usePage } from "./use-page";
-import { hasPath } from "./utils";
+import { browserRef, hasPath } from "./utils";
 
 const isSlotFn = <P>(
   slot: View | ((props: P) => View)
-): slot is (props: P) => View =>
-  slot instanceof Object && "call" in slot && !("$$ilha" in slot);
+): slot is (props: P) => View => typeof slot === "function";
 
 export const runSlot = <P>(
   slot: View | ((props: P) => View),
@@ -77,6 +77,9 @@ export const Deferred = ({
   const page = usePage();
   const reloading = atom(false);
   const active = atom.lazy(() => new Set<unknown>(), { snapshot: false });
+  const latest = atom.lazy(() => ({ keys }), { snapshot: false });
+
+  latest().keys = keys;
 
   const defined = keys.every((key) => hasPath(page.props, key));
   const rescued = keys.some((key) => page.rescuedProps.includes(key));
@@ -89,7 +92,7 @@ export const Deferred = ({
         visit.preserveState === true &&
         globalThis.window !== undefined &&
         isSameUrlWithoutQueryOrHash(visit.url, window.location) &&
-        partialReloadRequestsSomeProps(visit, keys)
+        partialReloadRequestsSomeProps(visit, latest().keys)
       ) {
         active().add(visit);
         reloading.set(true);
@@ -121,6 +124,7 @@ export const Deferred = ({
 };
 
 export interface WhenVisibleProps {
+  /** The props to load. Default: those of `params.only`. */
   readonly data?: string | readonly string[];
   readonly params?: ReloadOptions;
   readonly buffer?: number;
@@ -129,15 +133,6 @@ export interface WhenVisibleProps {
   readonly fallback?: View | (() => View);
   readonly children: View | ((props: { fetching: boolean }) => View);
 }
-
-const reloadParamsFor = (
-  params: ReloadOptions | undefined,
-  keys: string[]
-): ReloadOptions => ({
-  preserveErrors: true,
-  ...params,
-  only: keys,
-});
 
 /**
  * Load `data` with a partial reload when the element scrolls into view, then
@@ -153,88 +148,91 @@ export const WhenVisible = ({
   params,
 }: WhenVisibleProps): View => {
   const page = usePage();
-  const keys = keysOf(data);
-
-  const loaded = atom(
-    keys.length > 0 && keys.every((key) => hasPath(page.props, key))
-  );
-
+  const keys = keysOf(data ?? params?.only);
+  // Only for a reload of the whole page, which names no props.
+  const answered = atom(false);
   const fetching = atom(false);
-  const busy = atom.lazy(() => ({ current: false }), { snapshot: false });
 
-  const observer = atom.lazy<{ current?: IntersectionObserver }>(() => ({}), {
-    snapshot: false,
-  });
+  const loaded =
+    keys.length > 0
+      ? keys.every((key) => hasPath(page.props, key))
+      : answered();
 
   const load = (): void => {
-    if (busy().current || (!always && loaded())) {
+    if (fetching() || (loaded && !always)) {
       return;
     }
 
-    busy().current = true;
-    fetching.set(true);
-
-    const reload = reloadParamsFor(params, keys);
-
     router.reload({
-      ...reload,
+      preserveErrors: true,
+      ...params,
+      only: keys,
       onFinish: (visit) => {
-        loaded.set(true);
-        busy().current = false;
+        answered.set(visit.completed);
         fetching.set(false);
-        reload.onFinish?.(visit);
+        params?.onFinish?.(visit);
       },
+      // Not before: a visit that `onBefore` rejects never finishes.
       onStart: (visit) => {
-        busy().current = true;
         fetching.set(true);
-        reload.onStart?.(visit);
+        params?.onStart?.(visit);
       },
     });
   };
 
+  const latest = atom.lazy(() => ({ buffer, load }), { snapshot: false });
+
+  latest().buffer = buffer;
+  latest().load = load;
+
+  const watcher = atom.lazy(
+    () => {
+      let observer: IntersectionObserver | undefined;
+      let watched: Element | null = null;
+
+      return {
+        // Every render calls this with null and the element again. A new
+        // observer reports at once, and would load again without end.
+        ref: browserRef((element) => {
+          if (element === null || element === watched) {
+            return;
+          }
+
+          observer?.disconnect();
+          watched = element;
+          observer = new IntersectionObserver(
+            (entries) => {
+              if (entries.some((entry) => entry.isIntersecting)) {
+                latest().load();
+              }
+            },
+            { rootMargin: `${String(latest().buffer)}px` }
+          );
+          observer.observe(element);
+        }),
+        stop: (): void => {
+          observer?.disconnect();
+        },
+      };
+    },
+    { snapshot: false }
+  );
+
   watch.once(() => () => {
-    observer().current?.disconnect();
+    watcher().stop();
   });
 
-  if (keys.length === 0) {
-    return runSlot(children, { fetching: fetching() });
-  }
+  const view = runSlot(loaded ? children : fallback, { fetching: fetching() });
 
-  if (loaded() && !always) {
-    return runSlot(children, { fetching: fetching() });
-  }
-
-  const ref = (element: Element | null): void => {
-    observer().current?.disconnect();
-    observer().current = undefined;
-
-    if (element === null) {
-      return;
-    }
-
-    const next = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          load();
-        }
-      },
-      { rootMargin: `${String(buffer)}px` }
-    );
-
-    next.observe(element);
-    observer().current = next;
-  };
-
-  const fallbackView = runSlot(fallback, { fetching: fetching() });
-
-  if (loaded()) {
-    return runSlot(children, { fetching: fetching() });
+  if (loaded && !always) {
+    return view;
   }
 
   // SAFETY: `as` defaults to a div and callers pass tag names only.
   const tag = as as "div";
 
-  return h(tag, { ref }, fallbackView);
+  // Other props to load need another element, so that the observer reports it.
+  return h(tag, { key: keys.join("\n"), ref: watcher().ref }, view);
 };
 
 /**
@@ -339,34 +337,56 @@ export interface UsePrefetchResult {
   readonly flush: () => void;
 }
 
+const isHere = (visited: URL): boolean =>
+  visited.pathname + visited.search ===
+  window.location.pathname + window.location.search;
+
 /** Prefetch state for the current URL. Mirrors the other adapters' `usePrefetch`. */
 export const usePrefetch = (options: VisitOptions = {}): UsePrefetchResult => {
-  const path = globalThis.window === undefined ? "" : window.location.pathname;
+  // In a layout this outlives the page, so render again for the next URL.
+  context(PageContext)();
 
-  const cached =
-    globalThis.window === undefined ? null : router.getCached(path, options);
-
-  const inFlight =
+  const url =
     globalThis.window === undefined
-      ? null
-      : router.getPrefetching(path, options);
+      ? ""
+      : window.location.pathname + window.location.search;
 
-  const lastUpdatedAt = atom<number | null>(cached?.staleTimestamp ?? null);
-  const isPrefetching = atom(inFlight !== null);
-  const isPrefetched = atom(cached !== null);
+  const lookUp = () => {
+    const cached = url === "" ? null : router.getCached(url, options);
+
+    return {
+      isPrefetched: cached !== null,
+      isPrefetching: url !== "" && router.getPrefetching(url, options) !== null,
+      lastUpdatedAt: cached?.staleTimestamp ?? null,
+      url,
+    };
+  };
+
+  const state = atom.lazy(lookUp);
 
   watch.once(() => {
     const onPrefetching = router.on("prefetching", (event) => {
-      if (event.detail.visit.url.pathname === window.location.pathname) {
-        isPrefetching.set(true);
+      const { url: visited } = event.detail.visit;
+
+      if (isHere(visited)) {
+        state.update((current) => ({
+          ...current,
+          isPrefetching: true,
+          url: visited.pathname + visited.search,
+        }));
       }
     });
 
     const onPrefetched = router.on("prefetched", (event) => {
-      if (event.detail.visit.url.pathname === window.location.pathname) {
-        isPrefetching.set(false);
-        isPrefetched.set(true);
-        lastUpdatedAt.set(event.detail.fetchedAt);
+      const { url: visited } = event.detail.visit;
+
+      if (isHere(visited)) {
+        state.set({
+          isPrefetched: true,
+          isPrefetching: false,
+          lastUpdatedAt: event.detail.fetchedAt,
+          url: visited.pathname + visited.search,
+        });
       }
     });
 
@@ -376,13 +396,16 @@ export const usePrefetch = (options: VisitOptions = {}): UsePrefetchResult => {
     };
   });
 
+  const { isPrefetched, isPrefetching, lastUpdatedAt } =
+    state().url === url ? state() : lookUp();
+
   return {
     flush: () => {
-      router.flush(path, options);
+      router.flush(url, options);
     },
-    isPrefetched: isPrefetched(),
-    isPrefetching: isPrefetching(),
-    lastUpdatedAt: lastUpdatedAt(),
+    isPrefetched,
+    isPrefetching,
+    lastUpdatedAt,
   };
 };
 
@@ -408,10 +431,7 @@ interface InfiniteRefs {
   items: Element | null;
 }
 
-interface InfiniteScroller {
-  dataManager?: ReturnType<typeof useInfiniteScroll>["dataManager"];
-  elementManager?: ReturnType<typeof useInfiniteScroll>["elementManager"];
-}
+type InfiniteScroller = Partial<ReturnType<typeof useInfiniteScroll>>;
 
 interface InfiniteFlags {
   readonly loadingPrevious: boolean;
@@ -546,13 +566,7 @@ const elementOr = (
 ): Element | null =>
   selector === undefined ? own : document.querySelector(selector);
 
-/**
- * Paginate a `scrollProps` collection as the user scrolls. The server
- * paginates one page; the client fetches the rest through partial reloads.
- */
-export const InfiniteScroll = (
-  props: InfiniteScrollProps & NativeDivProps
-): View => {
+const ScrollArea = (props: InfiniteScrollProps & NativeDivProps): View => {
   const {
     as = "div",
     autoScroll,
@@ -661,8 +675,7 @@ export const InfiniteScroll = (
       shouldPreserveUrl: () => latest().current.preserveUrl ?? false,
     });
 
-    scroller().dataManager = instance.dataManager;
-    scroller().elementManager = instance.elementManager;
+    Object.assign(scroller(), instance);
     syncFromManager();
     instance.elementManager.setupObservers();
     instance.elementManager.processServerLoadedElements(
@@ -699,9 +712,7 @@ export const InfiniteScroll = (
   });
 
   watch.once(() => () => {
-    scroller().dataManager?.removeEventListener();
-    scroller().dataManager?.flush();
-    scroller().elementManager?.flushAll();
+    scroller().flush?.();
   });
 
   const flags: InfiniteFlags = {
@@ -725,20 +736,20 @@ export const InfiniteScroll = (
     scroller().dataManager?.fetchNext();
   };
 
-  const startRef = (element: Element | null): void => {
+  const startRef = browserRef((element) => {
     refs().start = element;
     attach();
-  };
+  });
 
-  const endRef = (element: Element | null): void => {
+  const endRef = browserRef((element) => {
     refs().end = element;
     attach();
-  };
+  });
 
-  const onItems = (element: Element | null): void => {
+  const onItems = browserRef((element) => {
     refs().items = element;
     attach();
-  };
+  });
 
   const parts = renderInfiniteParts({
     as,
@@ -759,4 +770,20 @@ export const InfiniteScroll = (
   });
 
   return reverse ? parts.toReversed() : parts;
+};
+
+/**
+ * Paginate a `scrollProps` collection as the user scrolls. The server
+ * paginates one page; the client fetches the rest through partial reloads.
+ */
+export const InfiniteScroll = (
+  props: InfiniteScrollProps & NativeDivProps
+): View => {
+  const { data, endElement, itemsElement, startElement } = props;
+
+  // Core follows one list between fixed elements: another list starts anew.
+  return h(ScrollArea, {
+    ...props,
+    key: [data, startElement, endElement, itemsElement].join("\n"),
+  });
 };

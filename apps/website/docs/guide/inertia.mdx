@@ -49,6 +49,23 @@ createInertiaApp({
 });
 ```
 
+The layout wraps every page:
+
+```tsx
+// src/layout.tsx
+import { Link } from "@ilha/inertia";
+import type { View } from "ilha";
+
+export const Layout = ({ children }: { children?: View }) => (
+  <>
+    <nav>
+      <Link href="/">Home</Link>
+    </nav>
+    <main>{children}</main>
+  </>
+);
+```
+
 In the browser, `createInertiaApp()` mounts the page into `#app`. It hydrates the page when the server rendered it. A layout keeps its atoms while you move between pages.
 
 ## Write a page
@@ -122,7 +139,7 @@ const New = () => {
 export default New;
 ```
 
-For a form without state of its own, use `Form`. It sends the values of its inputs:
+For a form without state of its own, use `Form`. It sends the values of its inputs, and can reset them with `resetOnSuccess`:
 
 ```tsx
 import { Form } from "@ilha/inertia";
@@ -153,4 +170,6 @@ The rest works as [Inertia's documentation](https://inertiajs.com) describes for
 
 - State is Ilha's: use `atom()`, and native events such as `onclick`.
 - `Page.layout` is a component or a list of components, not a function that wraps the page. Choose a layout by page with `layout: (name, page) => ...`.
+- `setLayoutProps()` does nothing on the server. What a layout has to show there goes in the page's props or in `Page.layout`.
+- Leave `value` off the inputs of a `Form`: Ilha writes it back on every render. For a form that starts filled in, use `useForm()`.
 - There is no Precognition and no `useHttp`.

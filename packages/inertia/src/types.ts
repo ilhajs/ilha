@@ -1,9 +1,12 @@
-import type { LayoutCallbackReturn, Page, PageProps } from "@inertiajs/core";
+import type { LayoutCallbackReturn, Page } from "@inertiajs/core";
 import type { View } from "ilha";
 
-/** An ilha page component: the default export of a page module. */
+/**
+ * An ilha page or layout component. `never` lets it name the props it takes;
+ * whether the server sends those is beyond what types can check.
+ */
 export type InertiaComponent = (
-  props: PageProps
+  props: never
 ) =>
   | View
   | Promise<View | undefined>

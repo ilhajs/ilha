@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
 import { createHeadManager, router } from "@inertiajs/core";
-import type { HttpRequestConfig, PageProps } from "@inertiajs/core";
+import type { HttpRequestConfig, Page, PageProps } from "@inertiajs/core";
 import { mount, renderToString, atom } from "ilha";
 import type { View } from "ilha";
 import { render, renderHtml } from "ilha/test";
@@ -29,6 +29,12 @@ import {
   testPage,
 } from "./test-helpers";
 import { usePage, useProp } from "./use-page";
+
+interface OpenOptions {
+  readonly props?: PageProps;
+  readonly scrollProps?: Page["scrollProps"];
+  readonly status?: number;
+}
 
 const Bad = (): View => {
   usePage();
@@ -123,6 +129,18 @@ const PropComp = (): View => {
   );
 };
 
+const Waiting = (): View => (
+  <WhenVisible data="stats" fallback={<p class="off">waiting</p>}>
+    <p class="on">ready</p>
+  </WhenVisible>
+);
+
+const NextButton = ({ fetch }: { fetch: () => void }): View => (
+  <button type="button" class="next" onclick={fetch}>
+    more
+  </button>
+);
+
 const FeedComp = (): View => {
   const page = usePage<{ items: { id: number }[] }>();
 
@@ -137,7 +155,23 @@ const FeedComp = (): View => {
   );
 };
 
-afterEach(() => {
+let closePage = noopCollect;
+
+/** The page, until the test is over: an app has no end of its own. */
+const closable = (Page: () => View) => (): View => {
+  const isOpen = atom(true);
+
+  closePage = () => {
+    isOpen.set(false);
+  };
+
+  return isOpen() ? <Page /> : null;
+};
+
+afterEach(async () => {
+  closePage();
+  closePage = noopCollect;
+  await settle();
   document.body.innerHTML = "";
   writeBox.write = null;
   pollBox.current = null;
@@ -389,6 +423,86 @@ describe("WhenMounted", () => {
   });
 });
 
+/** A viewport that shows every element, and says so later as browsers do. */
+class SeesEverything extends IntersectionObserver {
+  static readonly #live = new Set<SeesEverything>();
+
+  /** Every watched element leaves the view and comes back. */
+  static enterAgain(): void {
+    for (const observer of SeesEverything.#live) {
+      for (const target of observer.#targets) {
+        observer.#report(target);
+      }
+    }
+  }
+
+  readonly #fire: IntersectionObserverCallback;
+  readonly #targets = new Set<Element>();
+
+  constructor(fire: IntersectionObserverCallback) {
+    super(fire);
+    this.#fire = fire;
+  }
+
+  #report(target: Element): void {
+    // SAFETY: core and WhenVisible read only these two fields.
+    const entry = { isIntersecting: true, target } as IntersectionObserverEntry;
+    setTimeout(this.#fire, 0, [entry], this);
+  }
+
+  override observe(target: Element): void {
+    SeesEverything.#live.add(this);
+    this.#targets.add(target);
+    this.#report(target);
+  }
+
+  override disconnect(): void {
+    this.#targets.clear();
+    SeesEverything.#live.delete(this);
+  }
+}
+
+/** Run with every element in view. */
+const withViewport = async (body: () => Promise<void>): Promise<void> => {
+  const RealObserver = globalThis.IntersectionObserver;
+  globalThis.IntersectionObserver = SeesEverything;
+
+  try {
+    await body();
+  } finally {
+    globalThis.IntersectionObserver = RealObserver;
+  }
+};
+
+/** Mount one page; `answer` is what the server says to each request. */
+const open = async (
+  Page: () => View,
+  { props = {}, scrollProps = {}, status = 200 }: OpenOptions = {}
+): Promise<HttpRequestConfig[]> => {
+  const requests: HttpRequestConfig[] = [];
+
+  closePage();
+  await settle();
+  setLocation("http://localhost/probe?tab=1");
+  seedDocument(testPage("probe", {}, "/probe?tab=1", scrollProps));
+  fakeHttp(
+    { "/probe": { component: "probe", props } },
+    { "/probe": status },
+    (config) => {
+      requests.push(config);
+    }
+  );
+  const page = { default: closable(Page) };
+  await createInertiaApp({ resolve: () => page });
+  await settle();
+  await settle();
+
+  return requests;
+};
+
+const partialOf = (config: HttpRequestConfig | undefined): string =>
+  String(config?.headers?.["X-Inertia-Partial-Data"]);
+
 describe("WhenVisible", () => {
   it("renders the same shell on the server and the first client paint", async () => {
     const serverHtml = await serverRender(VisibleComp);
@@ -413,6 +527,136 @@ describe("WhenVisible", () => {
     expect(ui.html()).toContain("loading");
     expect(ui.html()).not.toContain("ready");
     ui.unmount();
+  });
+});
+
+describe("WhenVisible in view", () => {
+  it("shows its children only when the props are there", async () => {
+    await withViewport(async () => {
+      const failed = await open(Waiting, {
+        props: { errors: { stats: "Down." } },
+      });
+
+      expect(partialOf(failed[0])).toBe("stats");
+      expect(document.querySelector(".on")).toBeNull();
+      expect(document.querySelector(".off")).not.toBeNull();
+
+      await open(Waiting, { props: { stats: 1 } });
+
+      expect(document.querySelector(".on")).not.toBeNull();
+    });
+  });
+
+  it("loads what params ask for, without data", async () => {
+    await withViewport(async () => {
+      const requests = await open(
+        () => (
+          <WhenVisible params={{ only: ["stats"] }}>
+            <p class="on">ready</p>
+          </WhenVisible>
+        ),
+        { props: { stats: 1 } }
+      );
+
+      expect(requests.map(partialOf)).toEqual(["stats"]);
+      expect(document.querySelector(".on")).not.toBeNull();
+    });
+  });
+
+  it("loads other props when data changes", async () => {
+    await withViewport(async () => {
+      let show: (data: string) => void = noopCollect;
+
+      const requests = await open(
+        () => {
+          const data = atom("stats");
+          show = (next) => {
+            data.set(next);
+          };
+
+          return (
+            <WhenVisible data={data()} fallback={<p class="off">waiting</p>}>
+              <p class="on">{data()}</p>
+            </WhenVisible>
+          );
+        },
+        { props: { stats: 1 } }
+      );
+
+      expect(document.querySelector(".on")?.textContent).toBe("stats");
+
+      show("users");
+      await settle();
+
+      expect(document.querySelector(".on")).toBeNull();
+      expect(requests.map(partialOf)).toEqual(["stats", "users"]);
+    });
+  });
+
+  it("loads on a later entry what onBefore rejected, and with always each time", async () => {
+    await withViewport(async () => {
+      let isAllowed = false;
+
+      const requests = await open(
+        () => (
+          <WhenVisible
+            always
+            data="stats"
+            params={{ onBefore: () => isAllowed }}
+            fallback="waiting"
+          >
+            {({ fetching }) => <p class="on">{String(fetching)}</p>}
+          </WhenVisible>
+        ),
+        { props: { stats: 1 } }
+      );
+
+      expect(requests).toHaveLength(0);
+      expect(document.body.textContent).toContain("waiting");
+
+      isAllowed = true;
+      SeesEverything.enterAgain();
+      await settle();
+
+      expect(document.querySelector(".on")?.textContent).toBe("false");
+      expect(requests).toHaveLength(1);
+
+      SeesEverything.enterAgain();
+      await settle();
+
+      expect(requests).toHaveLength(2);
+    });
+  });
+
+  it("does not ask again and again for what fails", async () => {
+    await withViewport(async () => {
+      const requests = await open(Waiting);
+
+      expect(requests).toHaveLength(1);
+
+      SeesEverything.enterAgain();
+      await settle();
+
+      expect(requests).toHaveLength(2);
+    });
+  });
+});
+
+describe("usePrefetch", () => {
+  it("is about the whole URL, and the one the visitor is on", async () => {
+    await open(PrefetchComp, { props: {} });
+    router.prefetch("/probe?tab=2", {}, { cacheFor: 60_000 });
+    await settle();
+
+    expect(document.querySelector(".prefetched")?.textContent).toBe("false");
+
+    router.visit("/probe?tab=2", { preserveState: true });
+    await settle();
+    await settle();
+
+    expect(window.location.search).toBe("?tab=2");
+    expect(document.querySelector(".prefetched")?.textContent).toBe("true");
+    router.flushAll();
   });
 });
 
@@ -445,22 +689,6 @@ describe("useProp", () => {
     expect(document.querySelector(".loading")?.textContent).toBe("false");
   });
 });
-
-/** A viewport that shows every element, and says so later as browsers do. */
-class SeesEverything extends IntersectionObserver {
-  readonly #fire: IntersectionObserverCallback;
-
-  constructor(fire: IntersectionObserverCallback) {
-    super(fire);
-    this.#fire = fire;
-  }
-
-  override observe(target: Element): void {
-    // SAFETY: core reads only these two fields.
-    const entry = { isIntersecting: true, target } as IntersectionObserverEntry;
-    setTimeout(this.#fire, 0, [entry], this);
-  }
-}
 
 describe("InfiniteScroll", () => {
   it("fetches the next page when the sentinel scrolls into view", async () => {
@@ -506,7 +734,8 @@ describe("InfiniteScroll", () => {
         }
       );
 
-      await createInertiaApp({ resolve: () => ({ default: FeedComp }) });
+      const page = { default: closable(FeedComp) };
+      await createInertiaApp({ resolve: () => page });
       await settle();
       await settle();
 
@@ -519,5 +748,87 @@ describe("InfiniteScroll", () => {
     } finally {
       globalThis.IntersectionObserver = RealObserver;
     }
+  });
+
+  it("starts anew with another list, and stops when it goes", async () => {
+    await withViewport(async () => {
+      let show: (data: string | null) => void = noopCollect;
+
+      const more = {
+        currentPage: 1,
+        nextPage: 2,
+        pageName: "page",
+        previousPage: null,
+        reset: false,
+      };
+
+      const requests = await open(
+        () => {
+          const data = atom<string | null>("posts");
+          show = (next) => {
+            data.set(next);
+          };
+
+          const name = data();
+
+          return name === null ? null : (
+            <InfiniteScroll data={name} manual next={NextButton} />
+          );
+        },
+        { scrollProps: { comments: more, posts: more } }
+      );
+
+      show("comments");
+      await settle();
+      document.querySelector<HTMLButtonElement>(".next")?.click();
+      await settle();
+
+      expect(requests.map(partialOf)).toEqual(["comments"]);
+
+      show(null);
+      await settle();
+
+      expect(document.querySelector(".next")).toBeNull();
+    });
+  });
+
+  it("follows marks and a list that the page has itself", async () => {
+    await withViewport(async () => {
+      const requests = await open(
+        () => (
+          <main>
+            <i id="top" />
+            <InfiniteScroll
+              data="posts"
+              startElement="#top"
+              endElement="#bottom"
+              itemsElement="#list"
+            >
+              <ul id="list">
+                <li>1</li>
+              </ul>
+            </InfiniteScroll>
+            <i id="bottom" />
+          </main>
+        ),
+        {
+          scrollProps: {
+            posts: {
+              currentPage: 1,
+              nextPage: 2,
+              pageName: "page",
+              previousPage: null,
+              reset: false,
+            },
+          },
+        }
+      );
+
+      expect(partialOf(requests[0])).toBe("posts");
+      expect(
+        document.querySelector<HTMLElement>("#list li")?.dataset
+          .infiniteScrollPage
+      ).toBe("1");
+    });
   });
 });

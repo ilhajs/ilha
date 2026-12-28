@@ -41,7 +41,13 @@ export type {
 
 export { Form, useForm, useRemember } from "./form";
 
-export type { InertiaForm, InertiaFormProps, SetDataAction } from "./form";
+export type {
+  InertiaForm,
+  InertiaFormProps,
+  InertiaFormSlot,
+  SetDataAction,
+  SetDefaultsAction,
+} from "./form";
 
 export { Head } from "./head";
 

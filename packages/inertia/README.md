@@ -42,6 +42,21 @@ createInertiaApp({
 ```
 
 ```tsx
+// src/layout.tsx
+import { Link } from "@ilha/inertia";
+import type { View } from "ilha";
+
+export const Layout = ({ children }: { children?: View }) => (
+  <>
+    <nav>
+      <Link href="/">Home</Link>
+    </nav>
+    <main>{children}</main>
+  </>
+);
+```
+
+```tsx
 // src/pages/Events/Index.tsx, which the server calls "Events/Index"
 import { Head, Link } from "@ilha/inertia";
 
@@ -80,6 +95,8 @@ They work as [Inertia's documentation](https://inertiajs.com) says for React, wi
 
 - State is Ilha's: `atom()` in place of hooks, `onclick` in place of `onClick`.
 - `Page.layout` is a component or a list of them, never a function from page to view: both are functions, and Ilha cannot tell them apart. Choose by page with `layout: (name, page) => ..` of `createInertiaApp`.
+- `setLayoutProps()` does nothing on the server. What a layout has to show there goes in the page's props or in `Page.layout`.
+- Leave `value` off the inputs of a `Form`: Ilha writes it back on every render. For a form that starts filled in, use `useForm()`.
 - There is no Precognition and no `useHttp`.
 
 A layout keeps its atoms from page to page. A page keeps its own while you stay on it with `preserveState`, as form submits and partial reloads do.

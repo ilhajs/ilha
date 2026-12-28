@@ -174,6 +174,7 @@ export const Link = (props: LinkProps): View => {
     preserveScroll,
     preserveState: preserveState ?? !isGet,
     preserveUrl,
+    queryStringArrayFormat,
     replace,
     viewTransition,
   };

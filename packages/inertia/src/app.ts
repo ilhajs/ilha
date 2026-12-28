@@ -1,6 +1,6 @@
 import {
   createLayoutPropsStore,
-  isPropsObjectOrCallback,
+  isPropsObject,
   normalizeLayouts,
 } from "@inertiajs/core";
 import type {
@@ -8,6 +8,7 @@ import type {
   LayoutProps,
   NamedLayoutProps,
   Page,
+  PageProps,
 } from "@inertiajs/core";
 import { atom, h, watch } from "ilha";
 import type { Component, View } from "ilha";
@@ -27,11 +28,18 @@ export const store = createLayoutPropsStore();
 
 /**
  * Set shared layout props, or props for the layout registered under `name`.
+ *
+ * Does nothing on the server: its store would outlive the request, and the
+ * browser's first render, which has to match, could not know the props.
  */
 export const setLayoutProps = (
   nameOrProps: string | Partial<LayoutProps>,
   props: NamedLayoutProps[string] = {}
 ): void => {
+  if (globalThis.window === undefined) {
+    return;
+  }
+
   if (nameOrProps instanceof Object) {
     store.set(nameOrProps);
   } else {
@@ -46,6 +54,10 @@ export const resetLayoutProps = (): void => {
 
 const isComponent = (value: unknown): value is InertiaComponent =>
   typeof value === "function";
+
+const withPageProps = (component: InertiaComponent) =>
+  // SAFETY: the server sends the props that the page it names takes.
+  component as (props: PageProps) => ReturnType<InertiaComponent>;
 
 const isAppLayout = (value: unknown): value is InertiaAppLayout =>
   typeof value === "function";
@@ -77,7 +89,7 @@ const renderTree = ({ component, layout, page, pageKey }: PageTree): View => {
   const { component: pageComponent, props } = page;
 
   let view: View = h(
-    component,
+    withPageProps(component),
     pageKey === null ? props : { ...props, key: pageKey }
   );
 
@@ -87,12 +99,12 @@ const renderTree = ({ component, layout, page, pageKey }: PageTree): View => {
     ? layout(pageComponent, page)
     : layout;
 
-  // SAFETY: a non-component, non-array layout that passes the props check is a plain prop bag.
+  // SAFETY: what is no component, list or map of layouts is a plain prop bag.
   const callbackProps =
     layoutValue !== null &&
     !isComponent(layoutValue) &&
     !Array.isArray(layoutValue) &&
-    isPropsObjectOrCallback(layoutValue, isComponent)
+    isPropsObject(layoutValue, isComponent)
       ? (layoutValue as WalkRecord)
       : null;
 
@@ -118,7 +130,7 @@ const renderTree = ({ component, layout, page, pageKey }: PageTree): View => {
       const named = entry.name ? (snapshot.named[entry.name] ?? {}) : {};
 
       view = h(
-        entry.component,
+        withPageProps(entry.component),
         { ...props, ...entry.props, ...snapshot.shared, ...named },
         view
       );
