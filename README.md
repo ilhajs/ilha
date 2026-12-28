@@ -160,6 +160,8 @@ Emit a `data-ilha` host, load your client module, and call `mount()`. Ilha does 
 
 [`@ilha/void`](https://ilha.build/guide/void) renders [Void](https://void.cloud) pages, layouts, forms, and islands with Ilha. Void handles file routing, loaders, actions, and deployment.
 
+[`@ilha/inertia`](https://ilha.build/guide/inertia) renders the pages of an [Inertia.js](https://inertiajs.com) backend, such as [bxum](https://github.com/ryuzcorp/bxum) or Laravel. The server keeps the routes and the data, and sends props instead of an API.
+
 ### Use Ilha inside Astro
 
 [`@ilha/astro`](https://ilha.build/guide/astro) turns Ilha components into first-class Astro islands with `client:load`, `client:idle`, `client:visible`, `client:media`, and `client:only`.
@@ -195,6 +197,7 @@ With Bun, use `bun create vice my-app --template app` (or `--template website`).
 | [`@ilha/model`](./packages/model) | [![npm](https://img.shields.io/npm/v/@ilha/model)](https://www.npmjs.com/package/@ilha/model) | Elm-style components: Schema model and messages, Commands, Subscriptions, `Story` tests |
 | [`@ilha/ui-sdk`](./packages/ui-sdk) | [![npm](https://img.shields.io/npm/v/@ilha/ui-sdk)](https://www.npmjs.com/package/@ilha/ui-sdk) | Headless, accessible UI components over `@ui-sdk/core` with StyleX support |
 | [`@ilha/void`](./packages/void) | [![npm](https://img.shields.io/npm/v/@ilha/void)](https://www.npmjs.com/package/@ilha/void) | Void integration: pages, layouts, forms, navigation, and islands |
+| [`@ilha/inertia`](./packages/inertia) | [![npm](https://img.shields.io/npm/v/@ilha/inertia)](https://www.npmjs.com/package/@ilha/inertia) | Inertia.js integration: Ilha pages on any Inertia backend |
 | [`@ilha/astro`](./packages/astro) | [![npm](https://img.shields.io/npm/v/@ilha/astro)](https://www.npmjs.com/package/@ilha/astro) | Astro renderer (`renderToString` + `mount`) |
 | [`@ilha/devtools`](./packages/devtools) | [![npm](https://img.shields.io/npm/v/@ilha/devtools)](https://www.npmjs.com/package/@ilha/devtools) | Inspect live islands from the browser, a panel, or a coding agent |
 

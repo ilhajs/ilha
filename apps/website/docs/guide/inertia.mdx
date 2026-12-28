@@ -1,0 +1,156 @@
+---
+title: Inertia
+description: Build pages with Ilha on any Inertia.js backend.
+---
+
+[Inertia.js](https://inertiajs.com) connects a server framework to a frontend without an API. Your server keeps the routes and answers with the name of a page and its props. `@ilha/inertia` renders those pages with Ilha. It works with every Inertia 3 backend, such as [bxum](https://github.com/ryuzcorp/bxum), Laravel, or Rails.
+
+## Install
+
+```package-install
+@ilha/inertia ilha effect
+```
+
+Add `vite` and `@inertiajs/vite` as development dependencies.
+
+## Set up Vite
+
+One plugin finds your pages and renders them on the server:
+
+```ts
+// vite.config.ts
+import inertia from "@ilha/inertia/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig(({ isSsrBuild }) => ({
+  build: {
+    manifest: !isSsrBuild,
+    outDir: isSsrBuild ? "dist/ssr" : "dist/client",
+    rolldownOptions: { input: "src/main.tsx" },
+  },
+  plugins: [inertia({ ssr: "src/main.tsx" })],
+}));
+```
+
+Set `jsxImportSource` to `ilha` in `tsconfig.json`, as in every Ilha project.
+
+## Start the app
+
+```tsx
+// src/main.tsx
+import { createInertiaApp } from "@ilha/inertia";
+
+import { Layout } from "./layout";
+
+createInertiaApp({
+  layout: () => Layout,
+  pages: "./pages",
+  title: (title) => `${title} - My app`,
+});
+```
+
+In the browser, `createInertiaApp()` mounts the page into `#app`. It hydrates the page when the server rendered it. A layout keeps its atoms while you move between pages.
+
+## Write a page
+
+A page is a component whose props come from the server. The server calls this one `Events/Index`:
+
+```tsx
+// src/pages/Events/Index.tsx
+import { Deferred, Head, Link } from "@ilha/inertia";
+
+interface Props {
+  events: { id: number; title: string }[];
+  total?: number;
+}
+
+const Index = ({ events, total }: Props) => (
+  <>
+    <Head title="Events" />
+    <ul>
+      {events.map((event) => (
+        <li key={event.id}>
+          <Link href={`/events/${event.id}`} prefetch>
+            {event.title}
+          </Link>
+        </li>
+      ))}
+    </ul>
+    <Deferred data="total" fallback={<p>Counting...</p>}>
+      {() => <p>{total} events</p>}
+    </Deferred>
+  </>
+);
+
+export default Index;
+```
+
+`Link` visits the next page without loading a new document. `Deferred` shows its fallback until the server has sent the prop.
+
+Every component is wrapped in a host element, `Link` too. Where your CSS needs the anchor itself, call `useLink()` and spread its result: `<a {...link("/events")}>Events</a>`.
+
+## Submit a form
+
+`useForm()` holds the fields. When the server redirects back with validation errors, they are in `form.errors`, and the page keeps what the visitor typed:
+
+```tsx
+import { useForm } from "@ilha/inertia";
+
+const New = () => {
+  const form = useForm({ title: "" });
+
+  return (
+    <form
+      onsubmit={(event) => {
+        event.preventDefault();
+        form.post("/events");
+      }}
+    >
+      <input
+        name="title"
+        value={form.data.title}
+        oninput={(event) => form.setData("title", event.currentTarget.value)}
+      />
+      {form.errors.title ? <p>{form.errors.title}</p> : null}
+      <button type="submit" disabled={form.processing}>
+        Create
+      </button>
+    </form>
+  );
+};
+
+export default New;
+```
+
+For a form without state of its own, use `Form`. It sends the values of its inputs:
+
+```tsx
+import { Form } from "@ilha/inertia";
+
+const Search = () => (
+  <Form action="/search" method="get">
+    {({ processing }) => (
+      <>
+        <input name="q" />
+        <button type="submit" disabled={processing}>
+          Search
+        </button>
+      </>
+    )}
+  </Form>
+);
+
+export default Search;
+```
+
+## Render on the server
+
+`vite build --ssr` turns the same `main.tsx` into a server that renders pages with `renderToString()`. Run it beside your backend with `node dist/ssr/main.js`, and turn on server-side rendering in the backend. While you develop, Vite renders the pages itself.
+
+## Know the differences
+
+The rest works as [Inertia's documentation](https://inertiajs.com) describes for React, except for this:
+
+- State is Ilha's: use `atom()`, and native events such as `onclick`.
+- `Page.layout` is a component or a list of components, not a function that wraps the page. Choose a layout by page with `layout: (name, page) => ...`.
+- There is no Precognition and no `useHttp`.
